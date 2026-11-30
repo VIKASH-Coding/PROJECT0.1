@@ -2205,44 +2205,11 @@ if (logoutBtn) {
 
 
 // =====================================================
-// REAL GOOGLE GEMINI AI QUIZ GENERATOR (TEXT + PDF + IMAGE VISION)
+// AI QUIZ GENERATOR (SECURE VERCEL BACKEND + PDF/IMAGE OCR)
 // =====================================================
 let currentGeneratedQuiz = [];
 let uploadedImageBase64 = null;
 let uploadedImageMime = null;
-
-// Save & Load Gemini API Key from localStorage
-const geminiApiKeyInput = document.getElementById("geminiApiKeyInput");
-const saveGeminiKeyBtn = document.getElementById("saveGeminiKeyBtn");
-const geminiKeyStatus = document.getElementById("geminiKeyStatus");
-
-function updateGeminiKeyUI() {
-    const savedKey = localStorage.getItem("studyflowGeminiApiKey") || "";
-    if (geminiApiKeyInput && savedKey) geminiApiKeyInput.value = savedKey;
-    if (geminiKeyStatus) {
-        if (savedKey) {
-            geminiKeyStatus.textContent = "✅ Real AI Connected";
-            geminiKeyStatus.style.color = "#10b981";
-        } else {
-            geminiKeyStatus.textContent = "⚠️ Paste key for Real AI";
-            geminiKeyStatus.style.color = "#f59e0b";
-        }
-    }
-}
-
-if (saveGeminiKeyBtn) {
-    saveGeminiKeyBtn.addEventListener("click", () => {
-        const key = geminiApiKeyInput?.value.trim() || "";
-        if (!key) {
-            alert("Please paste your Google Gemini API key first!");
-            return;
-        }
-        localStorage.setItem("studyflowGeminiApiKey", key);
-        updateGeminiKeyUI();
-        alert("✅ Gemini AI API Key saved securely in your browser!");
-    });
-}
-updateGeminiKeyUI();
 
 function showExtractStatus(msg, isError = false) {
     const statusEl = document.getElementById("quizExtractStatus");
@@ -2251,7 +2218,7 @@ function showExtractStatus(msg, isError = false) {
     statusEl.textContent = msg;
     statusEl.style.background = isError ? "rgba(239, 68, 68, 0.14)" : "rgba(56, 189, 248, 0.12)";
     statusEl.style.borderColor = isError ? "rgba(239, 68, 68, 0.35)" : "rgba(56, 189, 248, 0.3)";
-    statusEl.style.color = isError ? "#fca5a5" : "#7dd3fc";
+    statusEl.style.color = isError ? "#fca5a5" : "#0284c7";
 }
 
 // 1. PDF & TXT Upload Handler
@@ -2298,7 +2265,7 @@ if (quizPdfUpload) {
     });
 }
 
-// 2. Image Upload Handler (Sends Image Directly to Gemini Vision AI!)
+// 2. Image Upload Handler with Canvas Compression
 const quizImageUpload = document.getElementById("quizImageUpload");
 if (quizImageUpload) {
     quizImageUpload.addEventListener("change", function (e) {
@@ -2311,500 +2278,38 @@ if (quizImageUpload) {
         }
 
         const reader = new FileReader();
-        reader.onload = function () {
-            const dataUrl = reader.result;
-            uploadedImageBase64 = dataUrl.split(",")[1];
-            uploadedImageMime = file.type || "image/jpeg";
-            document.getElementById("quizNotesTextarea").value = `[Image Attached: ${file.name}] — Gemini Vision AI will read this image directly to generate accurate MCQs!`;
-            showExtractStatus(`📸 Image "${file.name}" ready for Gemini Vision AI! Click "Generate MCQ Test".`);
+        reader.onload = function (ev) {
+            const img = new Image();
+            img.onload = function () {
+                const canvas = document.createElement("canvas");
+                const maxDim = 1024;
+                let w = img.width, h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                    else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                }
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.8);
+                uploadedImageBase64 = compressedDataUrl.split(",")[1];
+                uploadedImageMime = "image/jpeg";
+                document.getElementById("quizNotesTextarea").value = `[Image Attached: ${file.name}] — AI Vision will read this image directly to generate MCQs!`;
+                showExtractStatus(`📸 Image "${file.name}" ready! Click "Generate MCQ Test".`);
+            };
+            img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
     });
 }
 
-// 3. Demo Sample Button (Aptitude Example)
-const loadSampleNotesBtn = document.getElementById("loadSampleNotesBtn");
-if (loadSampleNotesBtn) {
-    loadSampleNotesBtn.addEventListener("click", () => {
-        uploadedImageBase64 = null;
-        document.getElementById("quizTopicTitleInput").value = "Quantitative Aptitude - Percentage & Profit/Loss";
-        document.getElementById("quizNotesTextarea").value =
-            "Generate Quantitative Aptitude practice questions covering Percentages, Profit and Loss, Ratio and Proportion, and Time & Work with numerical problem-solving options and step-by-step shortcut explanations.";
-        showExtractStatus("✨ Aptitude prompt loaded! Click 'Generate MCQ Test' to get real AI questions.");
-    });
-}
-
-// 4. CALL REAL GOOGLE GEMINI API FOR MCQs (WITH AUTO-FALLBACK & RETRY)
-async function fetchRealGeminiMCQs(notesText, count, difficulty, topic) {
-    const apiKey = localStorage.getItem("studyflowGeminiApiKey") || "";
-    if (!apiKey) {
-        throw new Error("API_KEY_MISSING");
-    }
-
-    const promptText = `You are an expert professor and exam setter like ChatGPT/Gemini.
-Create ${count} high-quality, authentic, exam-level Multiple Choice Questions (MCQs) at "${difficulty}" difficulty based strictly on the provided study notes, topic, or attached image.
-Topic hint: ${topic || "General Study Topic"}
-Notes / Instructions: ${notesText}
-
-Rules:
-1. Every question must be directly relevant to the exact subject/topic provided (e.g., if Aptitude, give real numerical/logical aptitude problems; if Coding/Science/History, give real conceptual questions on that exact topic).
-2. Provide exactly 4 clear, distinct options per question.
-3. Include a crisp, helpful explanation for the correct answer.
-4. Return ONLY valid JSON (no markdown, no backticks) in this exact format:
-[
-  {
-    "question": "Question text here?",
-    "options": ["Option A", "Option B", "Option C", "Option D"],
-    "answer": "Exact matching text of the correct option",
-    "explanation": "Step-by-step explanation of why this answer is correct"
-  }
-]`;
-
-    const parts = [{ text: promptText }];
-    if (uploadedImageBase64) {
-        parts.push({
-            inline_data: {
-                mime_type: uploadedImageMime,
-                data: uploadedImageBase64
-            }
-        });
-    }
-
-    // Auto-fallback list: if one model has high demand, automatically try the next
-    
-// Active Gemini 3.8 models + Smart Auto-Retry for High Demand (503) spikes
-    const attempts = [
-        { model: "gemini-3.8-flash", delayMs: 0 },
-        { model: "gemini-3.8-flash", delayMs: 2000 },
-        { model: "gemini-3.8-flash-lite", delayMs: 1000 },
-        { model: "gemini-3.8-flash", delayMs: 3000 }
-    ];
-    let lastError = "AI server busy, please try again.";
-
-    for (const attempt of attempts) {
-        if (attempt.delayMs > 0) {
-            await new Promise(resolve => setTimeout(resolve, attempt.delayMs));
-        }
-        try {
-            const response = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/${attempt.model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        contents: [{ parts }],
-                        generationConfig: {
-                            temperature: 0.4,
-                            responseMimeType: "application/json"
-                        }
-                    })
-                }
-            );
-
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                lastError = errData?.error?.message || `API Error (${response.status})`;
-                continue; // Retry automatically on high demand
-            }
-
-            const data = await response.json();
-            const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-            const cleanedJson = rawReply.replace(/```json|```/g, "").trim();
-            const parsed = JSON.parse(cleanedJson);
-
-            if (Array.isArray(parsed) && parsed.length > 0) {
-                return parsed;
-            }
-        } catch (err) {
-            lastError = err.message;
-        }
-    }
-
-    throw new Error(lastError);
-// 5. Generate Quiz Button Click
-const generateAiQuizBtn = document.getElementById("generateAiQuizBtn");
-if (generateAiQuizBtn) {
-    generateAiQuizBtn.addEventListener("click", async () => {
-        const text = document.getElementById("quizNotesTextarea")?.value.trim() || "";
-        const topic = document.getElementById("quizTopicTitleInput")?.value.trim() || "";
-
-        if (!text && !topic && !uploadedImageBase64) {
-            alert("Please upload a PDF/Image, paste notes, or enter a Topic Title (e.g., Aptitude) first!");
-            return;
-        }
-
-        const count = Number(document.getElementById("quizQuestionCount")?.value || 5);
-        const difficulty = document.getElementById("quizDifficultySelect")?.value || "Medium";
-
-        const originalBtnText = generateAiQuizBtn.innerHTML;
-        generateAiQuizBtn.disabled = true;
-        generateAiQuizBtn.innerHTML = "⏳ Gemini AI Generating...";
-
-        try {
-            const questions = await fetchRealGeminiMCQs(text, count, difficulty, topic);
-            currentGeneratedQuiz = questions;
-
-            document.getElementById("activeQuizHeaderTitle").textContent = `📝 ${topic || "AI Smart Mock Test"}`;
-            document.getElementById("activeQuizMeta").textContent = `${questions.length} Questions • ${difficulty} Difficulty • Powered by Gemini AI`;
-
-            const container = document.getElementById("quizQuestionsContainer");
-            container.innerHTML = questions.map((q, qIdx) => `
-                <div style="padding: 18px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.09);">
-                    <div style="font-weight: 600; color: #f8fafc; margin-bottom: 12px; font-size: 0.96rem; line-height: 1.5;">
-                        <span style="color: #818cf8; margin-right: 6px;">Q${qIdx + 1}.</span> ${q.question}
-                    </div>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px;">
-                        ${q.options.map((opt, oIdx) => `
-                            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; color: #e2e8f0; font-size: 0.88rem;">
-                                <input type="radio" name="quiz_q_${qIdx}" value="${String(opt).replace(/"/g, "&quot;")}" style="accent-color: #6366f1;">
-                                <span><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${opt}</span>
-                            </label>
-                        `).join("")}
-                    </div>
-                </div>
-            `).join("");
-
-            document.getElementById("quizSetupBox").style.display = "none";
-            document.getElementById("quizResultArea").style.display = "none";
-            document.getElementById("quizTestArea").style.display = "flex";
-        } catch (err) {
-            if (err.message === "API_KEY_MISSING") {
-                alert("🔑 Please paste your free Google Gemini API Key in the top box and click 'Save Key' first! (Get it free at aistudio.google.com)");
-            } else {
-                alert("❌ AI Generation Error: " + err.message);
-            }
-        } finally {
-            generateAiQuizBtn.disabled = false;
-            generateAiQuizBtn.innerHTML = originalBtnText;
-        }
-    });
-}
-
-// 6. Submit Quiz & Calculate Score
-const submitAiQuizBtn = document.getElementById("submitAiQuizBtn");
-if (submitAiQuizBtn) {
-    submitAiQuizBtn.addEventListener("click", () => {
-        if (currentGeneratedQuiz.length === 0) return;
-
-        let score = 0;
-        const reviewHtml = currentGeneratedQuiz.map((q, qIdx) => {
-            const selectedInput = document.querySelector(`input[name="quiz_q_${qIdx}"]:checked`);
-            const userAns = selectedInput ? selectedInput.value : "Not Answered";
-            const isCorrect = userAns.trim().toLowerCase() === String(q.answer).trim().toLowerCase();
-            if (isCorrect) score++;
-
-            return `
-                <div style="padding: 15px 18px; border-radius: 12px; background: ${isCorrect ? "rgba(16, 185, 129, 0.08)" : "rgba(239, 68, 68, 0.08)"}; border: 1px solid ${isCorrect ? "rgba(16, 185, 129, 0.3)" : "rgba(239, 68, 68, 0.3)"};">
-                    <div style="font-weight: 600; color: #f8fafc; font-size: 0.94rem; margin-bottom: 6px;">
-                        ${isCorrect ? "✅" : "❌"} Q${qIdx + 1}. ${q.question}
-                    </div>
-                    <div style="font-size: 0.85rem; color: #cbd5e1; margin-bottom: 4px;">
-                        Your Answer: <strong style="color: ${isCorrect ? "#34d399" : "#f87171"};">${userAns}</strong>
-                        ${!isCorrect ? ` | Correct Answer: <strong style="color: #34d399;">${q.answer}</strong>` : ""}
-                    </div>
-                    <div style="font-size: 0.82rem; color: #94a3b8;">💡 ${q.explanation}</div>
-                </div>
-            `;
-        }).join("");
-
-        const total = currentGeneratedQuiz.length;
-        const accuracy = Math.round((score / total) * 100);
-        const topic = document.getElementById("quizTopicTitleInput")?.value.trim() || "AI Mock Test";
-
-        document.getElementById("quizFinalScoreDisplay").textContent = `${score} / ${total}`;
-        document.getElementById("quizAccuracyBadge").textContent = `Accuracy: ${accuracy}%`;
-        document.getElementById("quizReviewContainer").innerHTML = reviewHtml;
-
-        const history = JSON.parse(localStorage.getItem("studyflowQuizHistory") || "[]");
-        history.push({
-            topic: topic,
-            score: score,
-            total: total,
-            accuracy: accuracy,
-            date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-        });
-        localStorage.setItem("studyflowQuizHistory", JSON.stringify(history));
-        renderPastQuizScores();
-
-        document.getElementById("quizTestArea").style.display = "none";
-        document.getElementById("quizResultArea").style.display = "flex";
-    });
-}
-
-function renderPastQuizScores() {
-    const history = JSON.parse(localStorage.getItem("studyflowQuizHistory") || "[]");
-    const listEl = document.getElementById("pastQuizHistoryList");
-    const badgeEl = document.getElementById("pastQuizCountBadge");
-    if (badgeEl) badgeEl.textContent = `${history.length} ${history.length === 1 ? "test" : "tests"}`;
-    if (!listEl) return;
-
-    if (history.length === 0) {
-        listEl.innerHTML = `<p style="margin: 0; font-size: 0.84rem; color: #64748b; text-align: center; padding: 10px;">No mock tests taken yet. Generate your first quiz above!</p>`;
-        return;
-    }
-
-    listEl.innerHTML = history.slice().reverse().map(item => `
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255,255,255,0.06);">
-            <div>
-                <div style="font-weight: 600; color: #f1f5f9; font-size: 0.9rem;">📝 ${item.topic}</div>
-                <div style="font-size: 0.75rem; color: #94a3b8;">${item.date}</div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="padding: 4px 10px; border-radius: 8px; background: rgba(16, 185, 129, 0.15); color: #34d399; font-weight: 700; font-size: 0.82rem;">
-                    ${item.score}/${item.total} (${item.accuracy}%)
-                </span>
-            </div>
-        </div>
-    `).join("");
-}
-
-const cancelQuizBtn = document.getElementById("cancelQuizBtn");
-if (cancelQuizBtn) {
-    cancelQuizBtn.addEventListener("click", () => {
-        document.getElementById("quizTestArea").style.display = "none";
-        document.getElementById("quizSetupBox").style.display = "flex";
-    });
-}
-
-const retakeNewQuizBtn = document.getElementById("retakeNewQuizBtn");
-if (retakeNewQuizBtn) {
-    retakeNewQuizBtn.addEventListener("click", () => {
-        document.getElementById("quizResultArea").style.display = "none";
-        document.getElementById("quizSetupBox").style.display = "flex";
-    });
-}
-
-document.querySelectorAll('a[href="#aiQuiz"]').forEach(link => {
-    link.addEventListener("click", () => {
-        const quizSec = document.getElementById("aiQuiz");
-        if (quizSec) quizSec.style.display = "block";
-    });
-});
-
-renderPastQuizScores();
-}
-
-
-// =====================================================
-// FORCE-ACTIVATE AI QUIZ NAVIGATION & BUTTONS
-// =====================================================
-(function initAiQuizNavigation() {
-    function openAiQuizPanel(e) {
-        if (e) e.preventDefault();
-        const quizSec = document.getElementById("aiQuiz");
-        if (!quizSec) return;
-
-        // Hide other sections if tab-based, or show & scroll smoothly
-        document.querySelectorAll(".content-section, .dashboard-section, main > section").forEach(sec => {
-            if (sec.id !== "aiQuiz" && sec.classList.contains("active")) {
-                sec.classList.remove("active");
-            }
-        });
-
-        quizSec.style.display = "block";
-        quizSec.classList.add("active");
-        quizSec.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-
-    // Bind sidebar AI Quiz link by href or text
-    document.querySelectorAll("a, button, .nav-item").forEach(el => {
-        const href = el.getAttribute("href") || "";
-        const text = (el.textContent || "").trim().toLowerCase();
-        if (href === "#aiQuiz" || text === "ai quiz" || text.includes("ai quiz")) {
-            el.addEventListener("click", openAiQuizPanel);
-        }
-    });
-
-    // If URL already has #aiQuiz, open it immediately
-    if (window.location.hash === "#aiQuiz") {
-        setTimeout(() => openAiQuizPanel(), 200);
-    }
-})();
-
-
-
-//Quizgenerator button
-
-// =====================================================
-// SECURE BACKEND-CONNECTED AI QUIZ ENGINE (ZERO KEY EXPOSURE)
-// =====================================================
+// 3. AI Quiz Engine (Secure Vercel Backend + Validation + Back Buttons + Full History)
 (function () {
-    // Apna Vercel Live URL yahan confirm karein (aakhir mein /api/generate-quiz laga kar):
     const BACKEND_URL = "https://project-0-1-backend.vercel.app/api/generate-quiz";
-
-    const oldGenBtn = document.getElementById("generateAiQuizBtn");
-    if (oldGenBtn) {
-        const cleanBtn = oldGenBtn.cloneNode(true);
-        oldGenBtn.parentNode.replaceChild(cleanBtn, oldGenBtn);
-    }
-
-    // Compress uploaded images automatically for fast Vision processing
-    const imgInput = document.getElementById("quizImageUpload");
-    if (imgInput) {
-        imgInput.addEventListener("change", function (e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function (ev) {
-                const img = new Image();
-                img.onload = function () {
-                    const canvas = document.createElement("canvas");
-                    const maxDim = 1024;
-                    let w = img.width, h = img.height;
-                    if (w > maxDim || h > maxDim) {
-                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
-                    }
-                    canvas.width = w;
-                    canvas.height = h;
-                    canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                    const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.8);
-                    window.uploadedImageBase64 = compressedDataUrl.split(",")[1];
-                    window.uploadedImageMime = "image/jpeg";
-                };
-                img.src = ev.target.result;
-            };
-            reader.readAsDataURL(file);
-        });
-    }
-
+    const QUIZ_HISTORY_KEY = "studyflowQuizHistory";
     let isGeneratingQuiz = false;
 
-    document.addEventListener("click", async function (e) {
-        // 1. FILL SAMPLE NOTES (DEMO)
-        if (e.target.closest("#loadSampleNotesBtn")) {
-            window.uploadedImageBase64 = null;
-            const topicEl = document.getElementById("quizTopicTitleInput");
-            const notesEl = document.getElementById("quizNotesTextarea");
-            if (topicEl) topicEl.value = "Quantitative Aptitude - Percentage & Profit/Loss";
-            if (notesEl) {
-                notesEl.value = "Create Quantitative Aptitude numerical problems covering Percentages, Profit & Loss, Ratio, and Time & Work with 4 options and short calculation steps.";
-            }
-            const statusEl = document.getElementById("quizExtractStatus");
-            if (statusEl) {
-                statusEl.style.display = "block";
-                statusEl.textContent = "✨ Aptitude prompt loaded! Now click 'Generate MCQ Test'.";
-            }
-            return;
-        }
-
-        // 2. GENERATE MCQ TEST VIA SECURE VERCEL BACKEND
-        const btnEl = e.target.closest("#generateAiQuizBtn") ||
-            (e.target.closest("button") && e.target.closest("button").textContent.toLowerCase().includes("generate mcq") ? e.target.closest("button") : null);
-
-        if (!btnEl) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (isGeneratingQuiz) return;
-
-        const text = document.getElementById("quizNotesTextarea")?.value.trim() || "";
-        const topic = document.getElementById("quizTopicTitleInput")?.value.trim() || "";
-        const imgB64 = window.uploadedImageBase64 || null;
-        const imgMime = window.uploadedImageMime || "image/jpeg";
-
-        if (!text && !topic && !imgB64) {
-            return alert("⚠️ Please enter a Topic (e.g., Aptitude), paste notes, or upload a PDF/Image first!");
-        }
-
-        const count = Number(document.getElementById("quizQuestionCount")?.value || 5);
-        const difficulty = document.getElementById("quizDifficultySelect")?.value || "Medium";
-
-        isGeneratingQuiz = true;
-        const origHtml = btnEl.innerHTML;
-        btnEl.disabled = true;
-        btnEl.innerHTML = "⚡ AI Generating MCQs...";
-
-        try {
-            const promptText = `You are an expert exam setter. Create ${count} high-quality Multiple Choice Questions (MCQs) at "${difficulty}" difficulty based strictly on the topic, notes, or image.
-Topic: ${topic || "General Study"}
-Notes: ${text}
-
-Rules:
-1. Questions must match the exact topic (e.g., if Aptitude, give real numerical/logical problems).
-2. Provide 4 distinct options per question.
-3. Return ONLY a valid JSON array (no markdown, no backticks) in this exact format:
-[
-  {
-    "question": "Question text?",
-    "options": ["Option A", "Option B", "Option C", "Option D"],
-    "answer": "Exact text of correct option",
-    "explanation": "Short step-by-step explanation"
-  }
-]`;
-
-            // Call secure serverless backend (API key stays safely hidden on Vercel server)
-            const res = await fetch(BACKEND_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ promptText, imgB64, imgMime })
-            });
-
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Server error");
-
-            const questions = data.questions;
-            window.currentGeneratedQuiz = questions;
-            if (typeof currentGeneratedQuiz !== "undefined") currentGeneratedQuiz = questions;
-
-            const titleEl = document.getElementById("activeQuizHeaderTitle");
-            const metaEl = document.getElementById("activeQuizMeta");
-            if (titleEl) titleEl.textContent = `📝 ${topic || "AI Smart Mock Test"}`;
-            if (metaEl) metaEl.textContent = `${questions.length} Questions • ${difficulty} Difficulty • Secured Server AI`;
-
-            let container = document.getElementById("quizQuestionsContainer");
-            const setupBox = document.getElementById("quizSetupBox");
-            const testArea = document.getElementById("quizTestArea");
-            const resultArea = document.getElementById("quizResultArea");
-
-            if (!container && setupBox) {
-                container = document.createElement("div");
-                container.id = "quizQuestionsContainer";
-                container.style.cssText = "display:flex; flex-direction:column; gap:14px; margin-top:16px;";
-                setupBox.parentNode.appendChild(container);
-            }
-
-            if (container) {
-                container.innerHTML = questions.map((q, qIdx) => `
-                    <div style="padding: 18px; border-radius: 14px; background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.25);">
-                        <div style="font-weight: 600; margin-bottom: 12px; font-size: 0.96rem; line-height: 1.5;">
-                            <span style="color: #6366f1; margin-right: 6px;">Q${qIdx + 1}.</span> ${q.question}
-                        </div>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px;">
-                            ${(q.options || []).map((opt, oIdx) => `
-                                <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; color: #f1f5f9; font-size: 0.88rem;">
-                                    <input type="radio" name="quiz_q_${qIdx}" value="${String(opt).replace(/"/g, "&quot;")}" style="accent-color: #6366f1;">
-                                    <span><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${opt}</span>
-                                </label>
-                            `).join("")}
-                        </div>
-                    </div>
-                `).join("");
-            }
-
-            if (testArea && setupBox) {
-                setupBox.style.display = "none";
-                if (resultArea) resultArea.style.display = "none";
-                testArea.style.display = "flex";
-            }
-        } catch (err) {
-            alert("❌ AI Error: " + err.message);
-        } finally {
-            isGeneratingQuiz = false;
-            btnEl.disabled = false;
-            btnEl.innerHTML = origHtml;
-        }
-    }, true);
-})();
-
-// back to notes 
-
-
-// =====================================================
-// POLISHED VALIDATION, SUBMIT QUIZ & BACK TO NOTES HANDLERS
-// =====================================================
-(function () {
-    // Ensure Back to Notes button is always visible inside quizTestArea
-    function ensureBackButton() {
+    function ensureTestBackButton() {
         const testArea = document.getElementById("quizTestArea");
         if (!testArea || document.getElementById("polishedBackBtn")) return;
 
@@ -2822,46 +2327,183 @@ Rules:
         testArea.insertBefore(topBar, testArea.firstChild);
     }
 
-    // Live counter update when user selects an option
+    function ensureResultBackButton() {
+        const resultArea = document.getElementById("quizResultArea");
+        if (!resultArea || document.getElementById("resultBackHomeBtn")) return;
+
+        const topBar = document.createElement("div");
+        topBar.style.cssText = "display: flex; justify-content: flex-start; align-items: center; width: 100%; margin-bottom: 12px;";
+        topBar.innerHTML = `
+            <button type="button" id="resultBackHomeBtn"
+                style="padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.35); background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-weight: 600; font-size: 0.86rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                ← Back to Home
+            </button>
+        `;
+        resultArea.insertBefore(topBar, resultArea.firstChild);
+    }
+
+    function renderQuizHistoryCards() {
+        let history = [];
+        try {
+            history = JSON.parse(localStorage.getItem(QUIZ_HISTORY_KEY) || "[]");
+        } catch {
+            history = [];
+        }
+
+        const setupBox = document.getElementById("quizSetupBox");
+        if (!setupBox || !setupBox.parentNode) return;
+
+        let wrapper = document.getElementById("polishedQuizHistoryWrapper");
+        if (!wrapper) {
+            wrapper = document.createElement("div");
+            wrapper.id = "polishedQuizHistoryWrapper";
+            wrapper.style.cssText = "margin-top: 24px; padding: 20px; border-radius: 16px; background: #ffffff; border: 1px solid rgba(99, 102, 241, 0.22); box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); width: 100%;";
+            setupBox.parentNode.appendChild(wrapper);
+        }
+
+        if (history.length === 0) {
+            wrapper.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <h4 style="margin: 0; font-size: 1rem; color: #0f172a;">📊 Past Quiz History & Solutions (0)</h4>
+                </div>
+                <div style="font-size: 0.85rem; color: #64748b; padding: 10px 0;">
+                    No tests attempted yet. Complete any AI quiz above to review its questions and solutions anytime!
+                </div>
+            `;
+            return;
+        }
+
+        const avgAcc = Math.round(history.reduce((sum, item) => sum + (Number(item.accuracy) || 0), 0) / history.length);
+        const recent = [...history].reverse();
+
+        wrapper.innerHTML = `
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
+                <div>
+                    <h4 style="margin: 0; font-size: 1.02rem; color: #0f172a;">📊 Past Quiz History & Solutions (${history.length})</h4>
+                    <span style="font-size: 0.78rem; color: #64748b;">Average Accuracy: <strong style="color: #4f46e5;">${avgAcc}%</strong> • Click any test to inspect questions</span>
+                </div>
+                <button type="button" id="clearQuizHistoryBtn"
+                    style="padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08); color: #dc2626; font-weight: 600; font-size: 0.78rem; cursor: pointer;">
+                    🗑️ Clear All
+                </button>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                ${recent.map((item, idx) => {
+                    const badgeColor = item.accuracy >= 70 ? "#10b981" : (item.accuracy >= 40 ? "#f59e0b" : "#ef4444");
+                    const hasQuestions = Array.isArray(item.questions) && item.questions.length > 0;
+                    const panelId = `quiz_review_panel_${idx}`;
+
+                    return `
+                        <div style="border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.28); background: #f8fafc; overflow: hidden;">
+                            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px;">
+                                <div>
+                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.92rem;">📝 ${item.topic || "AI Mock Test"}</div>
+                                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
+                                        📅 ${item.date || "Recent"} ${item.time ? `• ⏰ ${item.time}` : ""} • ${item.total} Questions
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <span style="font-weight: 700; color: #1e293b; font-size: 0.9rem;">${item.score}/${item.total}</span>
+                                    <span style="padding: 4px 10px; border-radius: 999px; background: ${badgeColor}1a; color: ${badgeColor}; font-weight: 700; font-size: 0.78rem;">
+                                        ${item.accuracy}%
+                                    </span>
+                                    <button type="button" class="toggleQuizDetailBtn" data-target="${panelId}"
+                                        style="padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.35); background: #eef2ff; color: #4f46e5; font-weight: 600; font-size: 0.78rem; cursor: pointer;">
+                                        👁️ View Questions
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="${panelId}" style="display: none; padding: 14px 16px; background: #ffffff; border-top: 1px solid rgba(148, 163, 184, 0.2);">
+                                ${hasQuestions ? item.questions.map((q, qIdx) => `
+                                    <div style="padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; background: ${q.isCorrect ? "rgba(16, 185, 129, 0.06)" : "rgba(239, 68, 68, 0.06)"}; border: 1px solid ${q.isCorrect ? "rgba(16, 185, 129, 0.28)" : "rgba(239, 68, 68, 0.28)"};">
+                                        <div style="font-weight: 600; color: #0f172a; font-size: 0.88rem; margin-bottom: 6px;">
+                                            ${q.isCorrect ? "✅" : "❌"} Q${qIdx + 1}. ${q.question}
+                                        </div>
+                                        <div style="font-size: 0.82rem; color: #334155; margin-bottom: 4px;">
+                                            Your Answer: <strong style="color: ${q.isCorrect ? "#059669" : "#dc2626"};">${q.userAnswer}</strong>
+                                            ${!q.isCorrect ? ` &nbsp;|&nbsp; Correct Answer: <strong style="color: #059669;">${q.correctAnswer}</strong>` : ""}
+                                        </div>
+                                        <div style="font-size: 0.79rem; color: #475569;">💡 ${q.explanation || "Explanation saved."}</div>
+                                    </div>
+                                `).join("") : `<div style="font-size: 0.82rem; color: #64748b;">Detailed questions were not recorded for this older attempt.</div>`}
+                            </div>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        `;
+    }
+
+    // Live attempt counter
     document.addEventListener("change", function (e) {
         if (e.target && e.target.name && e.target.name.startsWith("quiz_q_")) {
-            const quizList = window.currentGeneratedQuiz || [];
-            if (!quizList.length) return;
             let answered = 0;
-            quizList.forEach((_, idx) => {
+            currentGeneratedQuiz.forEach((_, idx) => {
                 if (document.querySelector(`input[name="quiz_q_${idx}"]:checked`)) answered++;
             });
             const counterEl = document.getElementById("quizAttemptCounter");
             if (counterEl) {
-                counterEl.textContent = `Answered: ${answered} / ${quizList.length}`;
-                counterEl.style.color = answered === quizList.length ? "#10b981" : "#6366f1";
+                counterEl.textContent = `Answered: ${answered} / ${currentGeneratedQuiz.length}`;
+                counterEl.style.color = answered === currentGeneratedQuiz.length ? "#10b981" : "#6366f1";
             }
-            // Remove red warning border if previously highlighted
             const card = e.target.closest("div[style*='border-radius: 14px']");
             if (card) card.style.borderColor = "rgba(99, 102, 241, 0.25)";
         }
     });
 
-    document.addEventListener("click", function (e) {
+    document.addEventListener("click", async function (e) {
+        // Sample notes button
+        if (e.target.closest("#loadSampleNotesBtn")) {
+            uploadedImageBase64 = null;
+            const topicEl = document.getElementById("quizTopicTitleInput");
+            const notesEl = document.getElementById("quizNotesTextarea");
+            if (topicEl) topicEl.value = "Quantitative Aptitude - Percentage & Profit/Loss";
+            if (notesEl) {
+                notesEl.value = "Create Quantitative Aptitude numerical problems covering Percentages, Profit & Loss, Ratio, and Time & Work with 4 options and short calculation steps.";
+            }
+            showExtractStatus("✨ Aptitude prompt loaded! Now click 'Generate MCQ Test'.");
+            return;
+        }
+
+        // Toggle history details
+        const toggleBtn = e.target.closest(".toggleQuizDetailBtn");
+        if (toggleBtn) {
+            const panel = document.getElementById(toggleBtn.getAttribute("data-target"));
+            if (panel) {
+                const isHidden = panel.style.display === "none";
+                panel.style.display = isHidden ? "block" : "none";
+                toggleBtn.textContent = isHidden ? "🔼 Hide Questions" : "👁️ View Questions";
+            }
+            return;
+        }
+
+        // Clear history
+        if (e.target.closest("#clearQuizHistoryBtn")) {
+            if (confirm("Are you sure you want to delete all saved quiz history?")) {
+                localStorage.removeItem(QUIZ_HISTORY_KEY);
+                renderQuizHistoryCards();
+            }
+            return;
+        }
+
         const clickedBtn = e.target.closest("button");
         if (!clickedBtn) return;
 
         const btnId = clickedBtn.id || "";
         const btnText = clickedBtn.textContent.trim().toLowerCase();
 
-        // Inject Back button whenever quiz starts
-        if (btnId === "generateAiQuizBtn" || btnText.includes("generate mcq")) {
-            setTimeout(ensureBackButton, 400);
-        }
-
-        // 1. BACK TO NOTES / CANCEL / CREATE ANOTHER QUIZ
+        // Back to Notes / Home
         if (
             btnId === "polishedBackBtn" ||
+            btnId === "resultBackHomeBtn" ||
             btnId === "cancelQuizBtn" ||
             btnId === "retakeNewQuizBtn" ||
             btnText.includes("back to notes") ||
-            btnText.includes("create another quiz") ||
-            btnText.includes("another quiz")
+            btnText.includes("back to home") ||
+            btnText.includes("create another quiz")
         ) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -2873,22 +2515,123 @@ Rules:
             if (testArea) testArea.style.display = "none";
             if (resultArea) resultArea.style.display = "none";
             if (setupBox) setupBox.style.display = "flex";
+            renderQuizHistoryCards();
             return;
         }
 
-        // 2. SUBMIT QUIZ WITH STRICT ALL-QUESTIONS ATTEMPT VALIDATION
+        // Generate MCQ Test
+        if (btnId === "generateAiQuizBtn" || btnText.includes("generate mcq")) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (isGeneratingQuiz) return;
+
+            const text = document.getElementById("quizNotesTextarea")?.value.trim() || "";
+            const topic = document.getElementById("quizTopicTitleInput")?.value.trim() || "";
+
+            if (!text && !topic && !uploadedImageBase64) {
+                return alert("⚠️ Please enter a Topic (e.g., Aptitude), paste notes, or upload a PDF/Image first!");
+            }
+
+            const count = Number(document.getElementById("quizQuestionCount")?.value || 5);
+            const difficulty = document.getElementById("quizDifficultySelect")?.value || "Medium";
+
+            isGeneratingQuiz = true;
+            const origHtml = clickedBtn.innerHTML;
+            clickedBtn.disabled = true;
+            clickedBtn.innerHTML = "⚡ AI Generating MCQs...";
+
+               try {
+                const promptText = `You are an expert exam setter and mathematician. Create ${count} high-quality Multiple Choice Questions (MCQs) at "${difficulty}" difficulty based strictly on the topic, notes, or image.
+Topic: ${topic || "General Study"}
+Notes: ${text}
+
+Strict Rules:
+1. Solve or verify the question step-by-step FIRST inside the "explanation" field before creating options.
+2. Ensure the exact final answer from your explanation is included verbatim as one of the 4 options and matches "answer" 100%. Never approximate or pick a "closest" option.
+3. Ensure consistent units throughout numerical problems (do not mix L/min with hours or km/h with meters without converting).
+4. For Coding/DSA questions, dry-run the code line-by-line in "explanation" to verify exact output, edge cases, and time/space complexity.
+5. Make all 4 options completely distinct, realistic, and unambiguous (avoid duplicate options or lazy "All of the above" choices).
+6. Do NOT use LaTeX formatting or raw backslashes (like \\(, \\), \\frac, \\times, \\sqrt, \\n, \\t) inside JSON strings; use clean Unicode symbols (like ×, ÷, ², ³, √, ≥, ≤, ≠) and clean plain text instead.
+7. Return ONLY a valid JSON array (no markdown, no backticks, no extra text) with keys in this exact order:
+[
+  {
+    "question": "Clear, complete question text?",
+    "explanation": "Step 1: ... Step 2: ... Final Verified Answer = ...",
+    "options": ["Exact Verified Answer", "Plausible Distractor 1", "Plausible Distractor 2", "Plausible Distractor 3"],
+    "answer": "Exact Verified Answer"
+  }
+]`;
+
+                const res = await fetch(BACKEND_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        promptText,
+                        imgB64: uploadedImageBase64,
+                        imgMime: uploadedImageMime || "image/jpeg"
+                    })
+                });
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Server error");
+
+                currentGeneratedQuiz = (data.questions || []).map(q => ({
+                    ...q,
+                    options: Array.isArray(q.options) ? [...q.options].sort(() => Math.random() - 0.5) : []
+                }));
+
+                const titleEl = document.getElementById("activeQuizHeaderTitle");
+                const metaEl = document.getElementById("activeQuizMeta");
+                if (titleEl) titleEl.textContent = `📝 ${topic || "AI Smart Mock Test"}`;
+                if (metaEl) metaEl.textContent = `${currentGeneratedQuiz.length} Questions • ${difficulty} Difficulty`;
+
+                const container = document.getElementById("quizQuestionsContainer");
+                if (container) {
+                    container.innerHTML = currentGeneratedQuiz.map((q, qIdx) => `
+                        <div style="padding: 18px; border-radius: 14px; background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.25);">
+                            <div style="font-weight: 600; margin-bottom: 12px; font-size: 0.96rem; line-height: 1.5;">
+                                <span style="color: #6366f1; margin-right: 6px;">Q${qIdx + 1}.</span> ${q.question}
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px;">
+                                ${(q.options || []).map((opt, oIdx) => `
+                                    <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; color: #f1f5f9; font-size: 0.88rem;">
+                                        <input type="radio" name="quiz_q_${qIdx}" value="${String(opt).replace(/"/g, "&quot;")}" style="accent-color: #6366f1;">
+                                        <span><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${opt}</span>
+                                    </label>
+                                `).join("")}
+                            </div>
+                        </div>
+                    `).join("");
+                }
+
+                const setupBox = document.getElementById("quizSetupBox");
+                const testArea = document.getElementById("quizTestArea");
+                const resultArea = document.getElementById("quizResultArea");
+                if (setupBox) setupBox.style.display = "none";
+                if (resultArea) resultArea.style.display = "none";
+                if (testArea) testArea.style.display = "flex";
+                ensureTestBackButton();
+            } catch (err) {
+                alert("❌ AI Error: " + err.message);
+            } finally {
+                isGeneratingQuiz = false;
+                clickedBtn.disabled = false;
+                clickedBtn.innerHTML = origHtml;
+            }
+            return;
+        }
+
+        // Submit Quiz
         if (btnId === "submitAiQuizBtn" || btnText.includes("submit test") || btnText.includes("submit quiz")) {
             e.preventDefault();
             e.stopImmediatePropagation();
 
-            const quizList = window.currentGeneratedQuiz || (typeof currentGeneratedQuiz !== "undefined" ? currentGeneratedQuiz : []);
-            if (!quizList || quizList.length === 0) return;
+            if (!currentGeneratedQuiz || currentGeneratedQuiz.length === 0) return;
 
-            // Check if ALL questions have 1 option selected
             const unansweredNumbers = [];
             let firstUnansweredEl = null;
 
-            quizList.forEach((_, qIdx) => {
+            currentGeneratedQuiz.forEach((_, qIdx) => {
                 const selectedInput = document.querySelector(`input[name="quiz_q_${qIdx}"]:checked`);
                 const anyOptionInput = document.querySelector(`input[name="quiz_q_${qIdx}"]`);
                 const questionCard = anyOptionInput ? anyOptionInput.closest("div[style*='border-radius: 14px']") : null;
@@ -2912,13 +2655,23 @@ Rules:
                 return;
             }
 
-            // Calculate score & build review cards
             let score = 0;
-            const reviewHtml = quizList.map((q, qIdx) => {
+            const detailedQuestions = [];
+
+            const reviewHtml = currentGeneratedQuiz.map((q, qIdx) => {
                 const selectedInput = document.querySelector(`input[name="quiz_q_${qIdx}"]:checked`);
                 const userAns = selectedInput ? selectedInput.value : "Not Answered";
                 const isCorrect = userAns.trim().toLowerCase() === String(q.answer).trim().toLowerCase();
                 if (isCorrect) score++;
+
+                detailedQuestions.push({
+                    question: q.question,
+                    options: q.options || [],
+                    userAnswer: userAns,
+                    correctAnswer: q.answer,
+                    explanation: q.explanation,
+                    isCorrect
+                });
 
                 return `
                     <div style="padding: 15px 18px; border-radius: 12px; background: ${isCorrect ? "rgba(16, 185, 129, 0.08)" : "rgba(239, 68, 68, 0.08)"}; border: 1px solid ${isCorrect ? "rgba(16, 185, 129, 0.35)" : "rgba(239, 68, 68, 0.35)"};">
@@ -2934,7 +2687,7 @@ Rules:
                 `;
             }).join("");
 
-            const total = quizList.length;
+            const total = currentGeneratedQuiz.length;
             const accuracy = Math.round((score / total) * 100);
             const topic = document.getElementById("quizTopicTitleInput")?.value.trim() || "AI Mock Test";
 
@@ -2945,26 +2698,31 @@ Rules:
             if (accEl) accEl.textContent = `Accuracy: ${accuracy}%`;
             if (revEl) revEl.innerHTML = reviewHtml;
 
-            const history = JSON.parse(localStorage.getItem("studyflowQuizHistory") || "[]");
+            const history = JSON.parse(localStorage.getItem(QUIZ_HISTORY_KEY) || "[]");
             history.push({
+                id: Date.now(),
                 topic,
                 score,
                 total,
                 accuracy,
-                date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+                date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+                time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+                questions: detailedQuestions
             });
-            localStorage.setItem("studyflowQuizHistory", JSON.stringify(history));
-            if (typeof renderPastQuizScores === "function") renderPastQuizScores();
+            localStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify(history));
+            renderQuizHistoryCards();
 
             const testArea = document.getElementById("quizTestArea");
             const resultArea = document.getElementById("quizResultArea");
             if (testArea) testArea.style.display = "none";
             if (resultArea) resultArea.style.display = "flex";
+            ensureResultBackButton();
         }
     }, true);
+
+    renderQuizHistoryCards();
 })();
 
-//7 day wala
 
 // =====================================================
 // LEETCODE-STYLE DYNAMIC STUDY STREAK, TOTAL HOURS & HISTORY SYNC
@@ -3006,8 +2764,8 @@ Rules:
 
         const now = new Date();
         const todayKey = getLocalDateKey(now);
-        const currentMonthPrefix = todayKey.slice(0, 7); // YYYY-MM
-        const currentYearPrefix = todayKey.slice(0, 4);  // YYYY
+        const currentMonthPrefix = todayKey.slice(0, 7);
+        const currentYearPrefix = todayKey.slice(0, 4);
 
         sessions.forEach(s => {
             if (!s.date) return;
@@ -3022,7 +2780,6 @@ Rules:
             .filter(d => hoursByDate[d] > 0)
             .sort();
 
-        // Max streak calculation
         let maxStreak = 0;
         let tempStreak = 0;
         let prevTime = null;
@@ -3037,7 +2794,6 @@ Rules:
             prevTime = currTime;
         });
 
-        // Current active streak
         let currentStreak = 0;
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
@@ -3098,7 +2854,6 @@ Rules:
             allTimeHours
         } = calculateStreakStats(sessions);
 
-        // 1. Update Study Streak Card + LeetCode 30-Day Heatmap
         const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
         const streakHeading = headings.find(el => el.children.length === 0 && el.textContent.includes("Study Streak"));
         const streakCard = streakHeading ? streakHeading.closest("div[class*='card'], div[style*='border-radius'], section, div") : null;
@@ -3174,7 +2929,6 @@ Rules:
             `;
         }
 
-        // 2. Sync "Today's Study Goal" Progress Bar
         const targetSelect = Array.from(document.querySelectorAll("select"))
             .find(sel => sel.textContent.includes("Hours"));
         const targetHours = targetSelect ? (parseFloat(targetSelect.value) || 2) : 2;
@@ -3205,13 +2959,11 @@ Rules:
             barFill.style.width = `${pct}%`;
         }
 
-        // 3. Update the 4 Summary Cards (Studied Today, This Month, This Year, All-Time Total)
         updateSummaryMetricCard("Studied Today", formatHoursToHm(todayHours));
         updateSummaryMetricCard("This Month", formatHoursToHm(monthHours));
         updateSummaryMetricCard("This Year", formatHoursToHm(yearHours));
         updateSummaryMetricCard("All-Time Total", formatHoursToHm(allTimeHours));
 
-        // 4. Update Study Activity History list & entry count
         const historyHeading = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"))
             .find(el => el.children.length === 0 && el.textContent.includes("Study Activity History"));
         if (historyHeading) {
@@ -3248,13 +3000,23 @@ Rules:
         }
     }
 
-    // Intercept Quick Select buttons (+30m, +1 Hr, +2 Hrs, +3 Hrs, +4 Hrs) & "✓ Mark & Save"
     document.addEventListener("click", function (e) {
         const btn = e.target.closest("button");
         if (!btn) return;
         const btnText = btn.textContent.trim().toLowerCase();
 
-        // Quick Select buttons support
+        const findTopicInput = () =>
+            Array.from(document.querySelectorAll("input")).find(inp => {
+                const ph = (inp.placeholder || "").toLowerCase();
+                return ph.includes("dsa") || ph.includes("dbms") || (ph.includes("topic") && inp.id !== "quizTopicTitleInput");
+            });
+
+        const findHoursInput = () =>
+            Array.from(document.querySelectorAll("input")).find(inp => {
+                const ph = (inp.placeholder || "").toLowerCase();
+                return ph.includes("hours") || ph.includes("1.5");
+            });
+
         const quickMap = {
             "+30m": 0.5,
             "+1 hr": 1,
@@ -3263,39 +3025,38 @@ Rules:
             "+4 hrs": 4
         };
         if (quickMap[btnText] !== undefined) {
-            const sectionBox = btn.closest("div[style*='border-radius'], section, form") || document;
-            const hoursInput = sectionBox.querySelector("input[type='number']") ||
-                Array.from(sectionBox.querySelectorAll("input")).find(inp => inp.placeholder.toLowerCase().includes("hour"));
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const hoursInput = findHoursInput();
             if (hoursInput) {
                 hoursInput.value = quickMap[btnText];
+                hoursInput.focus();
             }
             return;
         }
 
-        // "✓ Mark & Save" handler
         if (!btnText.includes("mark & save") && !btnText.includes("mark and save")) return;
 
         e.preventDefault();
         e.stopImmediatePropagation();
 
-        const sectionBox = btn.closest("div[style*='border-radius'], section, form") || document;
-        const textInputs = Array.from(sectionBox.querySelectorAll("input[type='text'], input:not([type])"));
-        const numInputs = Array.from(sectionBox.querySelectorAll("input[type='number']"));
+        const topicInput = findTopicInput();
+        const hoursInput = findHoursInput();
+        const containerBox = (topicInput || btn).closest("div[style*='border-radius'], section") || document;
+        const sourceSelect = containerBox.querySelector("select");
 
-        const topicInput = textInputs.find(inp => inp.placeholder.toLowerCase().includes("topic") || inp.placeholder.toLowerCase().includes("dsa")) || textInputs[0];
-        const hoursInput = numInputs[0] || textInputs.find(inp => inp.placeholder.toLowerCase().includes("hour"));
-        const sourceSelect = sectionBox.querySelector("select");
-
-        const topicVal = topicInput ? topicInput.value.trim() : "Self Study";
+        const topicVal = topicInput ? topicInput.value.trim() : "";
         const hoursVal = hoursInput ? parseFloat(hoursInput.value) : 0;
-        const sourceVal = sourceSelect ? sourceSelect.value : "Study";
+        const sourceVal = sourceSelect ? sourceSelect.value : "YouTube";
 
         if (!topicVal) {
-            alert("⚠️ Please enter what topic you studied (e.g., DSA Arrays, YouTube Lecture)!");
+            alert("⚠️ Please enter what topic you studied (e.g., DSA Arrays, DBMS Lecture)!");
+            if (topicInput) topicInput.focus();
             return;
         }
         if (!hoursVal || hoursVal <= 0 || hoursVal > 24) {
             alert("⚠️ Please enter valid study hours (e.g., 1 or 1.5)!");
+            if (hoursInput) hoursInput.focus();
             return;
         }
 
@@ -3329,67 +3090,263 @@ Rules:
 })();
 
 
+
 // =====================================================
-// AUTO-INJECT BACK TO HOME BUTTON WHENEVER RESULT SHOWS
+// ACTIVATE SIDEBAR "AI QUIZ" NAVIGATION LINK
 // =====================================================
 (function () {
-    function addBackButtonToResult() {
-        const resultArea = document.getElementById("quizResultArea");
-        if (!resultArea) return;
+    function openAiQuizSection(e) {
+        if (e) e.preventDefault();
+        const quizSec = document.getElementById("aiQuiz");
+        if (!quizSec) return;
 
-        // Avoid duplicate buttons
-        if (document.getElementById("resultBackHomeBtn")) return;
+        // Agar Settings page khula ho toh pehle usko band karein
+        const settingsSection = document.getElementById("settings");
+        if (settingsSection && settingsSection.style.display === "block") {
+            const main = document.querySelector(".main");
+            if (main) {
+                Array.from(main.children).forEach(child => {
+                    if (child !== settingsSection) child.style.removeProperty("display");
+                });
+            }
+            settingsSection.style.display = "none";
+        }
 
-        const topBar = document.createElement("div");
-        topBar.style.cssText = "display: flex; justify-content: flex-start; align-items: center; width: 100%; margin-bottom: 12px;";
-        topBar.innerHTML = `
-            <button type="button" id="resultBackHomeBtn"
-                style="padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.35); background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-weight: 600; font-size: 0.86rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                ← Back to Home
-            </button>
-        `;
-        resultArea.insertBefore(topBar, resultArea.firstChild);
+        quizSec.style.display = "block";
+        quizSec.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    // Watch quizResultArea automatically when it becomes visible
-    function watchResultVisibility() {
-        const resultArea = document.getElementById("quizResultArea");
-        if (!resultArea) return;
+    document.addEventListener("click", function (e) {
+        const navTarget = e.target.closest("a, button, .nav-link, .nav-item");
+        if (!navTarget) return;
 
-        const observer = new MutationObserver(() => {
-            const isVisible = resultArea.style.display !== "none" && getComputedStyle(resultArea).display !== "none";
-            if (isVisible) {
-                addBackButtonToResult();
+        const href = navTarget.getAttribute("href") || "";
+        const text = navTarget.textContent.trim().toLowerCase();
+
+        if (href === "#aiQuiz" || text === "ai quiz" || text.includes("ai quiz")) {
+            openAiQuizSection(e);
+        }
+    });
+})();
+
+
+// =====================================================
+// MODERN UNIFIED TEST HISTORY WITH COLLAPSIBLE TOGGLE
+// =====================================================
+(function () {
+    const QUIZ_HISTORY_KEY = "studyflowQuizHistory";
+    const HISTORY_COLLAPSED_KEY = "studyflowHistoryCollapsed";
+    let lastRenderedJson = "";
+
+    function cleanDuplicateBoxes() {
+        // Purane duplicate ya default empty history containers ko remove/hide karein
+        ["polishedQuizHistoryWrapper", "finalSingleDeleteQuizHistoryBox", "studyflowStableQuizHistory", "pastQuizHistoryList"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                const parentCard = el.closest("div[style*='border-radius']");
+                if (parentCard && parentCard.id !== "quizSetupBox" && parentCard.id !== "studyflowModernHistoryBox") {
+                    parentCard.remove();
+                } else {
+                    el.remove();
+                }
             }
         });
-
-        observer.observe(resultArea, { attributes: true, attributeFilter: ["style", "class"] });
-        // Also run immediately in case it's already open
-        if (getComputedStyle(resultArea).display !== "none") {
-            addBackButtonToResult();
-        }
     }
 
-    // Handle Back to Home button click
-    document.addEventListener("click", function (e) {
-        const btn = e.target.closest("#resultBackHomeBtn");
-        if (!btn) return;
+    function renderModernTestHistory(force = false) {
+        cleanDuplicateBoxes();
 
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        const testArea = document.getElementById("quizTestArea");
-        const resultArea = document.getElementById("quizResultArea");
         const setupBox = document.getElementById("quizSetupBox");
+        if (!setupBox || !setupBox.parentNode) return;
 
-        if (testArea) testArea.style.display = "none";
-        if (resultArea) resultArea.style.display = "none";
-        if (setupBox) setupBox.style.display = "flex";
-    }, true);
+        const rawJson = localStorage.getItem(QUIZ_HISTORY_KEY) || "[]";
+        let box = document.getElementById("studyflowModernHistoryBox");
+
+        if (!force && box && rawJson === lastRenderedJson) return;
+        lastRenderedJson = rawJson;
+
+        if (!box) {
+            box = document.createElement("div");
+            box.id = "studyflowModernHistoryBox";
+            box.style.cssText = [
+                "margin-top: 24px",
+                "padding: 20px 22px",
+                "border-radius: 18px",
+                "background: linear-gradient(145deg, #ffffff, #f8fafc)",
+                "border: 1px solid rgba(99, 102, 241, 0.2)",
+                "box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08)",
+                "width: 100%",
+                "transition: all 0.25s ease"
+            ].join(";");
+            setupBox.parentNode.appendChild(box);
+        }
+
+        let history = [];
+        try {
+            history = JSON.parse(rawJson);
+        } catch {
+            history = [];
+        }
+
+        const isCollapsed = localStorage.getItem(HISTORY_COLLAPSED_KEY) === "true";
+
+        if (history.length === 0) {
+            box.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="width: 34px; height: 34px; border-radius: 10px; background: rgba(99, 102, 241, 0.1); display: inline-flex; align-items: center; justify-content: center; font-size: 1rem;">📊</span>
+                        <div>
+                            <h4 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #0f172a;">Test History & Solutions</h4>
+                            <span style="font-size: 0.78rem; color: #64748b;">No tests attempted yet • Complete any quiz above to track progress</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        const avgAcc = Math.round(history.reduce((s, x) => s + (Number(x.accuracy) || 0), 0) / history.length);
+        const listWithIndex = history.map((item, origIdx) => ({ item, origIdx })).reverse();
+
+        box.innerHTML = `
+            <!-- Header Bar with Hide/Show Toggle -->
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; ${isCollapsed ? "" : "padding-bottom: 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2);"}">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);">📊</span>
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <h4 style="margin: 0; font-size: 1.02rem; font-weight: 700; color: #0f172a;">Test History & Solutions</h4>
+                            <span style="padding: 2px 9px; border-radius: 999px; background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-size: 0.75rem; font-weight: 700;">${history.length}</span>
+                        </div>
+                        <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
+                            Avg Accuracy: <strong style="color: #4f46e5;">${avgAcc}%</strong> • All questions & explanations saved
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <button type="button" id="toggleHistoryVisibilityBtn"
+                        style="padding: 7px 14px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); background: ${isCollapsed ? "#4f46e5" : "#eef2ff"}; color: ${isCollapsed ? "#ffffff" : "#4f46e5"}; font-weight: 600; font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;">
+                        ${isCollapsed ? "🔽 Show History" : "🔼 Hide History"}
+                    </button>
+                    ${!isCollapsed ? `
+                        <button type="button" id="clearAllModernHistoryBtn" title="Delete all history"
+                            style="padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.28); background: rgba(239, 68, 68, 0.07); color: #dc2626; font-weight: 600; font-size: 0.8rem; cursor: pointer;">
+                            🗑️ Clear All
+                        </button>
+                    ` : ""}
+                </div>
+            </div>
+
+            <!-- Collapsible Test List -->
+            <div id="modernHistoryListBody" style="display: ${isCollapsed ? "none" : "flex"}; flex-direction: column; gap: 11px; margin-top: 14px;">
+                ${listWithIndex.map(({ item, origIdx }, idx) => {
+                    const badgeColor = item.accuracy >= 70 ? "#10b981" : (item.accuracy >= 40 ? "#f59e0b" : "#ef4444");
+                    const hasQ = Array.isArray(item.questions) && item.questions.length > 0;
+                    const panelId = `modern_q_panel_${idx}`;
+                    const displayTitle = (!item.topic || item.topic === "AI Mock Test") ? "Practice Quiz" : item.topic;
+
+                    return `
+                        <div style="border-radius: 13px; border: 1px solid rgba(148, 163, 184, 0.25); background: #ffffff; overflow: hidden; transition: box-shadow 0.2s;">
+                            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 16px;">
+                                <div>
+                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.93rem;">📝 ${displayTitle}</div>
+                                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 3px;">
+                                        📅 ${item.date || "Recent"} ${item.time ? `• ⏰ ${item.time}` : ""} • ${item.total} Questions
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="font-weight: 700; color: #1e293b; font-size: 0.9rem;">${item.score}/${item.total}</span>
+                                    <span style="padding: 4px 10px; border-radius: 999px; background: ${badgeColor}18; color: ${badgeColor}; font-weight: 700; font-size: 0.78rem;">
+                                        ${item.accuracy}%
+                                    </span>
+                                    <button type="button" class="modernViewQBtn" data-target="${panelId}"
+                                        style="padding: 6px 12px; border-radius: 9px; border: 1px solid rgba(99, 102, 241, 0.32); background: #eef2ff; color: #4f46e5; font-weight: 600; font-size: 0.78rem; cursor: pointer;">
+                                        👁️ Review
+                                    </button>
+                                    <button type="button" class="modernDeleteOneBtn" data-idx="${origIdx}" title="Delete this test"
+                                        style="padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(239, 68, 68, 0.3); background: #fef2f2; color: #dc2626; font-weight: 700; font-size: 0.8rem; cursor: pointer;">
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="${panelId}" style="display: none; padding: 14px 16px; background: #f8fafc; border-top: 1px solid rgba(148, 163, 184, 0.2);">
+                                ${hasQ ? item.questions.map((q, qIdx) => `
+                                    <div style="padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; background: #ffffff; border-left: 4px solid ${q.isCorrect ? "#10b981" : "#ef4444"}; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);">
+                                        <div style="font-weight: 600; color: #0f172a; font-size: 0.88rem; margin-bottom: 6px;">
+                                            ${q.isCorrect ? "✅" : "❌"} Q${qIdx + 1}. ${q.question}
+                                        </div>
+                                        <div style="font-size: 0.82rem; color: #334155; margin-bottom: 4px;">
+                                            Your Answer: <strong style="color: ${q.isCorrect ? "#059669" : "#dc2626"};">${q.userAnswer}</strong>
+                                            ${!q.isCorrect ? ` &nbsp;|&nbsp; Correct: <strong style="color: #059669;">${q.correctAnswer}</strong>` : ""}
+                                        </div>
+                                        <div style="font-size: 0.79rem; color: #475569;">💡 ${q.explanation || ""}</div>
+                                    </div>
+                                `).join("") : `<div style="font-size: 0.82rem; color: #64748b;">Older test (questions not recorded). Click 🗑️ to remove.</div>`}
+                            </div>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        `;
+    }
+
+    // Auto-sync when new test is saved
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function (key, value) {
+        origSetItem(key, value);
+        if (key === QUIZ_HISTORY_KEY) {
+            renderModernTestHistory(true);
+        }
+    };
+
+    document.addEventListener("click", function (e) {
+        // 1. Hide / Show History Toggle
+        if (e.target.closest("#toggleHistoryVisibilityBtn")) {
+            const current = localStorage.getItem(HISTORY_COLLAPSED_KEY) === "true";
+            localStorage.setItem(HISTORY_COLLAPSED_KEY, String(!current));
+            renderModernTestHistory(true);
+            return;
+        }
+
+        // 2. Review / Hide Questions
+        const viewBtn = e.target.closest(".modernViewQBtn");
+        if (viewBtn) {
+            const panel = document.getElementById(viewBtn.getAttribute("data-target"));
+            if (panel) {
+                const show = panel.style.display === "none";
+                panel.style.display = show ? "block" : "none";
+                viewBtn.textContent = show ? "🔼 Close" : "👁️ Review";
+            }
+            return;
+        }
+
+        // 3. Delete Single Test
+        const delOneBtn = e.target.closest(".modernDeleteOneBtn");
+        if (delOneBtn) {
+            const idx = Number(delOneBtn.getAttribute("data-idx"));
+            const history = JSON.parse(localStorage.getItem(QUIZ_HISTORY_KEY) || "[]");
+            if (confirm("Delete this test from history?")) {
+                history.splice(idx, 1);
+                localStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify(history));
+            }
+            return;
+        }
+
+        // 4. Clear All History
+        if (e.target.closest("#clearAllModernHistoryBtn")) {
+            if (confirm("Delete ALL test history?")) {
+                localStorage.removeItem(QUIZ_HISTORY_KEY);
+                renderModernTestHistory(true);
+            }
+        }
+    });
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", watchResultVisibility);
+        document.addEventListener("DOMContentLoaded", () => renderModernTestHistory(true));
     } else {
-        watchResultVisibility();
+        renderModernTestHistory(true);
     }
 })();
