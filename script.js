@@ -3327,3 +3327,69 @@ Rules:
     window.addEventListener("DOMContentLoaded", renderStreakAndGoalUI);
     setTimeout(renderStreakAndGoalUI, 300);
 })();
+
+
+// =====================================================
+// AUTO-INJECT BACK TO HOME BUTTON WHENEVER RESULT SHOWS
+// =====================================================
+(function () {
+    function addBackButtonToResult() {
+        const resultArea = document.getElementById("quizResultArea");
+        if (!resultArea) return;
+
+        // Avoid duplicate buttons
+        if (document.getElementById("resultBackHomeBtn")) return;
+
+        const topBar = document.createElement("div");
+        topBar.style.cssText = "display: flex; justify-content: flex-start; align-items: center; width: 100%; margin-bottom: 12px;";
+        topBar.innerHTML = `
+            <button type="button" id="resultBackHomeBtn"
+                style="padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.35); background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-weight: 600; font-size: 0.86rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                ← Back to Home
+            </button>
+        `;
+        resultArea.insertBefore(topBar, resultArea.firstChild);
+    }
+
+    // Watch quizResultArea automatically when it becomes visible
+    function watchResultVisibility() {
+        const resultArea = document.getElementById("quizResultArea");
+        if (!resultArea) return;
+
+        const observer = new MutationObserver(() => {
+            const isVisible = resultArea.style.display !== "none" && getComputedStyle(resultArea).display !== "none";
+            if (isVisible) {
+                addBackButtonToResult();
+            }
+        });
+
+        observer.observe(resultArea, { attributes: true, attributeFilter: ["style", "class"] });
+        // Also run immediately in case it's already open
+        if (getComputedStyle(resultArea).display !== "none") {
+            addBackButtonToResult();
+        }
+    }
+
+    // Handle Back to Home button click
+    document.addEventListener("click", function (e) {
+        const btn = e.target.closest("#resultBackHomeBtn");
+        if (!btn) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const testArea = document.getElementById("quizTestArea");
+        const resultArea = document.getElementById("quizResultArea");
+        const setupBox = document.getElementById("quizSetupBox");
+
+        if (testArea) testArea.style.display = "none";
+        if (resultArea) resultArea.style.display = "none";
+        if (setupBox) setupBox.style.display = "flex";
+    }, true);
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", watchResultVisibility);
+    } else {
+        watchResultVisibility();
+    }
+})();
