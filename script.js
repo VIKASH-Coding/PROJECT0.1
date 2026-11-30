@@ -2484,7 +2484,7 @@ if (quizImageUpload) {
         if (e.target.closest("#clearQuizHistoryBtn")) {
             if (confirm("Are you sure you want to delete all saved quiz history?")) {
                 localStorage.removeItem(QUIZ_HISTORY_KEY);
-                renderQuizHistoryCards();
+               // renderQuizHistoryCards();
             }
             return;
         }
@@ -2515,7 +2515,7 @@ if (quizImageUpload) {
             if (testArea) testArea.style.display = "none";
             if (resultArea) resultArea.style.display = "none";
             if (setupBox) setupBox.style.display = "flex";
-            renderQuizHistoryCards();
+            // renderQuizHistoryCards();
             return;
         }
 
@@ -2710,7 +2710,7 @@ Strict Rules:
                 questions: detailedQuestions
             });
             localStorage.setItem(QUIZ_HISTORY_KEY, JSON.stringify(history));
-            renderQuizHistoryCards();
+           // renderQuizHistoryCards();
 
             const testArea = document.getElementById("quizTestArea");
             const resultArea = document.getElementById("quizResultArea");
@@ -2720,7 +2720,7 @@ Strict Rules:
         }
     }, true);
 
-    renderQuizHistoryCards();
+  //  renderQuizHistoryCards();
 })();
 
 
@@ -3153,33 +3153,45 @@ Strict Rules:
         });
     }
 
-    function renderModernTestHistory(force = false) {
+   function renderModernTestHistory(force = false) {
         cleanDuplicateBoxes();
 
         const setupBox = document.getElementById("quizSetupBox");
         if (!setupBox || !setupBox.parentNode) return;
 
+        const isDark = document.body.classList.contains("dark");
         const rawJson = localStorage.getItem(QUIZ_HISTORY_KEY) || "[]";
+        const stateSignature = `${rawJson}_${isDark}`;
         let box = document.getElementById("studyflowModernHistoryBox");
 
-        if (!force && box && rawJson === lastRenderedJson) return;
-        lastRenderedJson = rawJson;
+        if (!force && box && stateSignature === lastRenderedJson) return;
+        lastRenderedJson = stateSignature;
+
+        const boxBg = isDark ? "linear-gradient(145deg, #1e293b, #0f172a)" : "linear-gradient(145deg, #ffffff, #f8fafc)";
+        const boxBorder = isDark ? "rgba(99, 102, 241, 0.35)" : "rgba(99, 102, 241, 0.2)";
+        const cardBg = isDark ? "#0f172a" : "#ffffff";
+        const panelBg = isDark ? "#1e293b" : "#f8fafc";
+        const titleColor = isDark ? "#f8fafc" : "#0f172a";
+        const subTextColor = isDark ? "#94a3b8" : "#64748b";
+        const bodyTextColor = isDark ? "#cbd5e1" : "#334155";
+        const expTextColor = isDark ? "#94a3b8" : "#475569";
 
         if (!box) {
             box = document.createElement("div");
             box.id = "studyflowModernHistoryBox";
-            box.style.cssText = [
-                "margin-top: 24px",
-                "padding: 20px 22px",
-                "border-radius: 18px",
-                "background: linear-gradient(145deg, #ffffff, #f8fafc)",
-                "border: 1px solid rgba(99, 102, 241, 0.2)",
-                "box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08)",
-                "width: 100%",
-                "transition: all 0.25s ease"
-            ].join(";");
             setupBox.parentNode.appendChild(box);
         }
+
+        box.style.cssText = [
+            "margin-top: 24px",
+            "padding: 20px 22px",
+            "border-radius: 18px",
+            `background: ${boxBg}`,
+            `border: 1px solid ${boxBorder}`,
+            "box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.2)",
+            "width: 100%",
+            "transition: all 0.25s ease"
+        ].join(";");
 
         let history = [];
         try {
@@ -3194,10 +3206,10 @@ Strict Rules:
             box.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <span style="width: 34px; height: 34px; border-radius: 10px; background: rgba(99, 102, 241, 0.1); display: inline-flex; align-items: center; justify-content: center; font-size: 1rem;">📊</span>
+                        <span style="width: 34px; height: 34px; border-radius: 10px; background: rgba(99, 102, 241, 0.15); display: inline-flex; align-items: center; justify-content: center; font-size: 1rem;">📊</span>
                         <div>
-                            <h4 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #0f172a;">Test History & Solutions</h4>
-                            <span style="font-size: 0.78rem; color: #64748b;">No tests attempted yet • Complete any quiz above to track progress</span>
+                            <h4 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: ${titleColor};">Test History & Solutions</h4>
+                            <span style="font-size: 0.78rem; color: ${subTextColor};">No tests attempted yet • Complete any quiz above to track progress</span>
                         </div>
                     </div>
                 </div>
@@ -3209,36 +3221,34 @@ Strict Rules:
         const listWithIndex = history.map((item, origIdx) => ({ item, origIdx })).reverse();
 
         box.innerHTML = `
-            <!-- Header Bar with Hide/Show Toggle -->
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; ${isCollapsed ? "" : "padding-bottom: 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.2);"}">
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <span style="width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);">📊</span>
                     <div>
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <h4 style="margin: 0; font-size: 1.02rem; font-weight: 700; color: #0f172a;">Test History & Solutions</h4>
-                            <span style="padding: 2px 9px; border-radius: 999px; background: rgba(99, 102, 241, 0.12); color: #4f46e5; font-size: 0.75rem; font-weight: 700;">${history.length}</span>
+                            <h4 style="margin: 0; font-size: 1.02rem; font-weight: 700; color: ${titleColor};">Test History & Solutions</h4>
+                            <span style="padding: 2px 9px; border-radius: 999px; background: rgba(99, 102, 241, 0.18); color: ${isDark ? "#a5b4fc" : "#4f46e5"}; font-size: 0.75rem; font-weight: 700;">${history.length}</span>
                         </div>
-                        <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
-                            Avg Accuracy: <strong style="color: #4f46e5;">${avgAcc}%</strong> • All questions & explanations saved
+                        <div style="font-size: 0.78rem; color: ${subTextColor}; margin-top: 2px;">
+                            Avg Accuracy: <strong style="color: ${isDark ? "#818cf8" : "#4f46e5"};">${avgAcc}%</strong> • All questions & explanations saved
                         </div>
                     </div>
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <button type="button" id="toggleHistoryVisibilityBtn"
-                        style="padding: 7px 14px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); background: ${isCollapsed ? "#4f46e5" : "#eef2ff"}; color: ${isCollapsed ? "#ffffff" : "#4f46e5"}; font-weight: 600; font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;">
+                        style="padding: 7px 14px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.35); background: ${isCollapsed ? "#4f46e5" : (isDark ? "rgba(99, 102, 241, 0.18)" : "#eef2ff")}; color: ${isCollapsed ? "#ffffff" : (isDark ? "#a5b4fc" : "#4f46e5")}; font-weight: 600; font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;">
                         ${isCollapsed ? "🔽 Show History" : "🔼 Hide History"}
                     </button>
                     ${!isCollapsed ? `
                         <button type="button" id="clearAllModernHistoryBtn" title="Delete all history"
-                            style="padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.28); background: rgba(239, 68, 68, 0.07); color: #dc2626; font-weight: 600; font-size: 0.8rem; cursor: pointer;">
+                            style="padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.12); color: ${isDark ? "#f87171" : "#dc2626"}; font-weight: 600; font-size: 0.8rem; cursor: pointer;">
                             🗑️ Clear All
                         </button>
                     ` : ""}
                 </div>
             </div>
 
-            <!-- Collapsible Test List -->
             <div id="modernHistoryListBody" style="display: ${isCollapsed ? "none" : "flex"}; flex-direction: column; gap: 11px; margin-top: 14px;">
                 ${listWithIndex.map(({ item, origIdx }, idx) => {
                     const badgeColor = item.accuracy >= 70 ? "#10b981" : (item.accuracy >= 40 ? "#f59e0b" : "#ef4444");
@@ -3247,44 +3257,44 @@ Strict Rules:
                     const displayTitle = (!item.topic || item.topic === "AI Mock Test") ? "Practice Quiz" : item.topic;
 
                     return `
-                        <div style="border-radius: 13px; border: 1px solid rgba(148, 163, 184, 0.25); background: #ffffff; overflow: hidden; transition: box-shadow 0.2s;">
+                        <div style="border-radius: 13px; border: 1px solid rgba(148, 163, 184, 0.22); background: ${cardBg}; overflow: hidden; transition: box-shadow 0.2s;">
                             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 16px;">
                                 <div>
-                                    <div style="font-weight: 700; color: #0f172a; font-size: 0.93rem;">📝 ${displayTitle}</div>
-                                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 3px;">
+                                    <div style="font-weight: 700; color: ${titleColor}; font-size: 0.93rem;">📝 ${displayTitle}</div>
+                                    <div style="font-size: 0.75rem; color: ${subTextColor}; margin-top: 3px;">
                                         📅 ${item.date || "Recent"} ${item.time ? `• ⏰ ${item.time}` : ""} • ${item.total} Questions
                                     </div>
                                 </div>
 
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span style="font-weight: 700; color: #1e293b; font-size: 0.9rem;">${item.score}/${item.total}</span>
-                                    <span style="padding: 4px 10px; border-radius: 999px; background: ${badgeColor}18; color: ${badgeColor}; font-weight: 700; font-size: 0.78rem;">
+                                    <span style="font-weight: 700; color: ${titleColor}; font-size: 0.9rem;">${item.score}/${item.total}</span>
+                                    <span style="padding: 4px 10px; border-radius: 999px; background: ${badgeColor}20; color: ${badgeColor}; font-weight: 700; font-size: 0.78rem;">
                                         ${item.accuracy}%
                                     </span>
                                     <button type="button" class="modernViewQBtn" data-target="${panelId}"
-                                        style="padding: 6px 12px; border-radius: 9px; border: 1px solid rgba(99, 102, 241, 0.32); background: #eef2ff; color: #4f46e5; font-weight: 600; font-size: 0.78rem; cursor: pointer;">
+                                        style="padding: 6px 12px; border-radius: 9px; border: 1px solid rgba(99, 102, 241, 0.35); background: ${isDark ? "rgba(99, 102, 241, 0.18)" : "#eef2ff"}; color: ${isDark ? "#a5b4fc" : "#4f46e5"}; font-weight: 600; font-size: 0.78rem; cursor: pointer;">
                                         👁️ Review
                                     </button>
                                     <button type="button" class="modernDeleteOneBtn" data-idx="${origIdx}" title="Delete this test"
-                                        style="padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(239, 68, 68, 0.3); background: #fef2f2; color: #dc2626; font-weight: 700; font-size: 0.8rem; cursor: pointer;">
+                                        style="padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(239, 68, 68, 0.35); background: ${isDark ? "rgba(239, 68, 68, 0.15)" : "#fef2f2"}; color: ${isDark ? "#f87171" : "#dc2626"}; font-weight: 700; font-size: 0.8rem; cursor: pointer;">
                                         🗑️
                                     </button>
                                 </div>
                             </div>
 
-                            <div id="${panelId}" style="display: none; padding: 14px 16px; background: #f8fafc; border-top: 1px solid rgba(148, 163, 184, 0.2);">
+                            <div id="${panelId}" style="display: none; padding: 14px 16px; background: ${panelBg}; border-top: 1px solid rgba(148, 163, 184, 0.2);">
                                 ${hasQ ? item.questions.map((q, qIdx) => `
-                                    <div style="padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; background: #ffffff; border-left: 4px solid ${q.isCorrect ? "#10b981" : "#ef4444"}; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);">
-                                        <div style="font-weight: 600; color: #0f172a; font-size: 0.88rem; margin-bottom: 6px;">
+                                    <div style="padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; background: ${cardBg}; border-left: 4px solid ${q.isCorrect ? "#10b981" : "#ef4444"}; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);">
+                                        <div style="font-weight: 600; color: ${titleColor}; font-size: 0.88rem; margin-bottom: 6px;">
                                             ${q.isCorrect ? "✅" : "❌"} Q${qIdx + 1}. ${q.question}
                                         </div>
-                                        <div style="font-size: 0.82rem; color: #334155; margin-bottom: 4px;">
-                                            Your Answer: <strong style="color: ${q.isCorrect ? "#059669" : "#dc2626"};">${q.userAnswer}</strong>
-                                            ${!q.isCorrect ? ` &nbsp;|&nbsp; Correct: <strong style="color: #059669;">${q.correctAnswer}</strong>` : ""}
+                                        <div style="font-size: 0.82rem; color: ${bodyTextColor}; margin-bottom: 4px;">
+                                            Your Answer: <strong style="color: ${q.isCorrect ? "#10b981" : "#ef4444"};">${q.userAnswer}</strong>
+                                            ${!q.isCorrect ? ` &nbsp;|&nbsp; Correct: <strong style="color: #10b981;">${q.correctAnswer}</strong>` : ""}
                                         </div>
-                                        <div style="font-size: 0.79rem; color: #475569;">💡 ${q.explanation || ""}</div>
+                                        <div style="font-size: 0.79rem; color: ${expTextColor};">💡 ${q.explanation || ""}</div>
                                     </div>
-                                `).join("") : `<div style="font-size: 0.82rem; color: #64748b;">Older test (questions not recorded). Click 🗑️ to remove.</div>`}
+                                `).join("") : `<div style="font-size: 0.82rem; color: ${subTextColor};">Older test (questions not recorded). Click 🗑️ to remove.</div>`}
                             </div>
                         </div>
                     `;
