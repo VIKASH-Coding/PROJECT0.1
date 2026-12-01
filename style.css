@@ -4292,3 +4292,574 @@ body.dark #clearAllModernHistoryBtn {
     background: rgba(239, 68, 68, 0.18) !important;
     color: #f87171 !important;
 }
+
+/* =====================================================
+   MODERN DARK SAAS UI (SIDEBAR + SMARTTEST + FOCUS QUIZ)
+   ===================================================== */
+:root {
+    --sf-bg: #0f1322;
+    --sf-sidebar: #14192b;
+    --sf-card: #181e33;
+    --sf-card-hover: #1e2540;
+    --sf-border: rgba(148, 163, 184, 0.14);
+    --sf-accent: #6366f1;
+    --sf-accent-soft: rgba(99, 102, 241, 0.16);
+    --sf-text: #f8fafc;
+    --sf-muted: #94a3b8;
+}
+
+body {
+    background-color: var(--sf-bg) !important;
+    color: var(--sf-text) !important;
+}
+
+/* Sidebar */
+.sf-modern-sidebar {
+    background: var(--sf-sidebar) !important;
+    border-right: 1px solid var(--sf-border) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100vh !important;
+    padding: 18px 14px !important;
+    box-sizing: border-box !important;
+}
+
+.sf-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 4px 8px 18px 8px;
+}
+
+.sf-brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+}
+
+.sf-brand-name {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.sf-nav {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 4px;
+}
+
+.sf-nav::-webkit-scrollbar { width: 4px; }
+.sf-nav::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.2); border-radius: 4px; }
+
+.sf-nav .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 13px;
+    border-radius: 11px;
+    color: var(--sf-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+
+.sf-nav .nav-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+}
+
+.sf-nav .nav-item.active {
+    background: #1e253d;
+    color: #fff;
+    font-weight: 600;
+}
+
+.sf-nav .nav-item.sf-ai-highlight {
+    background: linear-gradient(135deg, #6366f1, #5b5ef0);
+    color: #fff !important;
+    font-weight: 600;
+    margin: 4px 0;
+    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.32);
+}
+
+.sf-ai-pill {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.22);
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.sf-nav-group {
+    font-size: 0.73rem;
+    text-transform: capitalize;
+    color: #64748b;
+    font-weight: 600;
+    padding: 12px 13px 4px 13px;
+}
+
+.sf-user-footer {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--sf-border);
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+.sf-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #fff;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sf-user-name { font-size: 0.88rem; font-weight: 600; color: #f8fafc; }
+.sf-user-sub { font-size: 0.74rem; color: var(--sf-muted); }
+
+/* SmartTest Hero Card */
+.sf-hero-card {
+    background: var(--sf-card);
+    border: 1px solid var(--sf-border);
+    border-radius: 18px;
+    padding: 26px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 18px;
+}
+
+.sf-ai-tag {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--sf-accent-soft);
+    color: #a5b4fc;
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.sf-hero-title { margin: 0 0 8px 0; font-size: 1.55rem; font-weight: 700; color: #fff; }
+.sf-hero-desc { margin: 0 0 16px 0; color: var(--sf-muted); font-size: 0.92rem; max-width: 480px; line-height: 1.5; }
+
+.sf-topic-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.sf-chip {
+    padding: 6px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--sf-border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--sf-muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.sf-chip.active, .sf-chip:hover {
+    border-color: var(--sf-accent);
+    background: var(--sf-accent-soft);
+    color: #c7d2fe;
+}
+
+.sf-start-btn {
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #1e253d;
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: 0.2s;
+}
+.sf-start-btn:hover { background: var(--sf-accent); border-color: var(--sf-accent); }
+
+/* Circular Ring */
+.sf-ring-wrap {
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+    background: conic-gradient(#6366f1 calc(var(--pct) * 1%), #262e49 0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.sf-ring-inner {
+    width: 106px;
+    height: 106px;
+    border-radius: 50%;
+    background: var(--sf-card);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.sf-ring-inner strong { font-size: 1.45rem; color: #fff; }
+.sf-ring-inner span { font-size: 0.74rem; color: var(--sf-muted); }
+
+/* 3 Stat Cards */
+.sf-stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+}
+.sf-stat-box {
+    background: var(--sf-card);
+    border: 1px solid var(--sf-border);
+    border-radius: 14px;
+    padding: 18px 20px;
+}
+.sf-stat-label { display: block; font-size: 0.8rem; color: var(--sf-muted); margin-bottom: 6px; }
+.sf-stat-val { font-size: 1.55rem; font-weight: 700; color: #fff; }
+
+/* Screenshot 2 Style Single-Question Focus Quiz */
+.sf-focus-quiz-wrap {
+    background: var(--sf-card);
+    border: 1px solid var(--sf-border);
+    border-radius: 18px;
+    padding: 26px 28px;
+}
+.sf-progress-track {
+    width: 100%;
+    height: 6px;
+    background: #262e49;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 12px 0 24px 0;
+}
+.sf-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #6366f1, #818cf8);
+    transition: width 0.3s ease;
+}
+.sf-opt-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--sf-border);
+    background: rgba(15, 19, 34, 0.55);
+    color: #e2e8f0;
+    cursor: pointer;
+    margin-bottom: 11px;
+    transition: all 0.18s;
+}
+.sf-opt-card:hover { border-color: rgba(99, 102, 241, 0.5); background: #1e253d; }
+.sf-opt-card.selected {
+    border-color: #6366f1;
+    background: rgba(99, 102, 241, 0.18);
+    color: #fff;
+}
+.sf-opt-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #262e49;
+    color: #94a3b8;
+    font-weight: 700;
+    font-size: 0.82rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.sf-opt-card.selected .sf-opt-badge {
+    background: #6366f1;
+    color: #fff;
+}
+
+/* =====================================================
+   DAY MODE (LIGHT THEME) FULL SUPPORT
+   ===================================================== */
+body.light-mode,
+body.light,
+body[data-theme="light"],
+body.sf-day-mode {
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+
+/* Sidebar in Day Mode */
+body.sf-day-mode .sf-modern-sidebar {
+    background: #ffffff !important;
+    border-right: 1px solid #e2e8f0 !important;
+}
+body.sf-day-mode .sf-brand-name {
+    color: #0f172a !important;
+}
+body.sf-day-mode .sf-nav .nav-item {
+    color: #475569 !important;
+}
+body.sf-day-mode .sf-nav .nav-item:hover {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+body.sf-day-mode .sf-nav .nav-item.active {
+    background: #eef2ff !important;
+    color: #4f46e5 !important;
+}
+body.sf-day-mode .sf-user-footer.profile-card {
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+}
+body.sf-day-mode .sf-user-footer .sf-user-name,
+body.sf-day-mode .sf-user-footer #profileName {
+    color: #0f172a !important;
+}
+
+/* Topbar & Headings in Day Mode */
+body.sf-day-mode .topbar h1,
+body.sf-day-mode .topbar h1 span,
+body.sf-day-mode .sf-hero-title,
+body.sf-day-mode .sf-stat-val,
+body.sf-day-mode .stat-card h2,
+body.sf-day-mode .panel h2,
+body.sf-day-mode .panel h3,
+body.sf-day-mode .panel strong,
+body.sf-day-mode #pdfStudyDrive h3,
+body.sf-day-mode #pdfDriveList > div div {
+    color: #0f172a !important;
+}
+body.sf-day-mode .topbar p,
+body.sf-day-mode .sf-hero-desc,
+body.sf-day-mode .sf-stat-label,
+body.sf-day-mode .stat-card p,
+body.sf-day-mode .panel small {
+    color: #64748b !important;
+}
+body.sf-day-mode .theme-btn {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+/* Cards, Hero Box, Quiz & PDF Drive in Day Mode */
+body.sf-day-mode .sf-hero-card,
+body.sf-day-mode .sf-stat-box,
+body.sf-day-mode .stat-card,
+body.sf-day-mode .panel,
+body.sf-day-mode #pdfStudyDrive,
+body.sf-day-mode .sf-focus-quiz-wrap {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04) !important;
+}
+body.sf-day-mode .sf-ring-inner {
+    background: #ffffff !important;
+}
+body.sf-day-mode .sf-ring-inner strong {
+    color: #0f172a !important;
+}
+body.sf-day-mode .sf-ring-wrap {
+    background: conic-gradient(#6366f1 calc(var(--pct) * 1%), #e2e8f0 0) !important;
+}
+body.sf-day-mode .action-card,
+body.sf-day-mode #pdfStudyDrive div[style*="dashed"],
+body.sf-day-mode #pdfDriveList > div,
+body.sf-day-mode .sf-opt-card,
+body.sf-day-mode .sf-start-btn {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+body.sf-day-mode #pdfCustomName,
+body.sf-day-mode #pdfSubjectTag,
+body.sf-day-mode #pdfFileInput,
+body.sf-day-mode #pdfDriveSearch,
+body.sf-day-mode #quizNotesTextarea,
+body.sf-day-mode #quizQuestionCount,
+body.sf-day-mode #quizDifficultySelect,
+body.sf-day-mode #quizTopicTitleInput {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+
+
+
+/* =====================================================
+   FINAL DARK + DAY MODE & SIDEBAR ALIGNMENT FIX (v5)
+   ===================================================== */
+
+/* Sidebar Alignment Fix (Never clip on left) */
+.sf-modern-sidebar {
+    width: 245px !important;
+    min-width: 245px !important;
+    left: 0 !important;
+    top: 0 !important;
+    padding: 16px 14px !important;
+    overflow: hidden !important;
+}
+
+/* Dark Mode Default Overrides */
+.topbar h1,
+.topbar h1 span {
+    color: #f8fafc !important;
+}
+.topbar p {
+    color: #94a3b8 !important;
+}
+.theme-btn {
+    background: #1e253d !important;
+    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    color: #f8fafc !important;
+}
+.stat-card,
+.panel,
+#pdfStudyDrive {
+    background: #181e33 !important;
+    border: 1px solid rgba(148, 163, 184, 0.14) !important;
+    color: #f8fafc !important;
+    box-shadow: none !important;
+}
+.stat-card h2,
+.panel h2,
+.panel h3,
+.panel strong,
+#pdfStudyDrive h3,
+#pdfDriveList > div div {
+    color: #f8fafc !important;
+}
+.stat-card p,
+.panel small,
+.panel p {
+    color: #94a3b8 !important;
+}
+.action-card,
+#pdfStudyDrive div[style*="dashed"],
+#pdfDriveList > div,
+.sf-user-footer.profile-card {
+    background: #1e253d !important;
+    border: 1px solid rgba(148, 163, 184, 0.16) !important;
+    color: #f8fafc !important;
+}
+.sf-user-footer #profileName {
+    color: #f8fafc !important;
+}
+
+/* Day Mode (When user clicks Moon/Sun button) */
+body.sf-day-mode {
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+body.sf-day-mode .sf-modern-sidebar,
+body.sf-day-mode .sf-hero-card,
+body.sf-day-mode .sf-stat-box,
+body.sf-day-mode .stat-card,
+body.sf-day-mode .panel,
+body.sf-day-mode #pdfStudyDrive,
+body.sf-day-mode .theme-btn {
+    background: #ffffff !important;
+    border-color: #e2e8f0 !important;
+    color: #0f172a !important;
+}
+body.sf-day-mode .topbar h1,
+body.sf-day-mode .topbar h1 span,
+body.sf-day-mode .sf-brand-name,
+body.sf-day-mode .sf-hero-title,
+body.sf-day-mode .sf-stat-val,
+body.sf-day-mode .stat-card h2,
+body.sf-day-mode .panel h2,
+body.sf-day-mode .panel h3,
+body.sf-day-mode #pdfStudyDrive h3,
+body.sf-day-mode #pdfDriveList > div div,
+body.sf-day-mode .sf-user-footer #profileName {
+    color: #0f172a !important;
+}
+body.sf-day-mode .sf-nav .nav-item {
+    color: #475569 !important;
+}
+body.sf-day-mode .sf-nav .nav-item.active {
+    background: #eef2ff !important;
+    color: #4f46e5 !important;
+}
+body.sf-day-mode .sf-ring-inner {
+    background: #ffffff !important;
+}
+body.sf-day-mode .sf-ring-inner strong {
+    color: #0f172a !important;
+}
+body.sf-day-mode .sf-ring-wrap {
+    background: conic-gradient(#6366f1 calc(var(--pct) * 1%), #e2e8f0 0) !important;
+}
+body.sf-day-mode .action-card,
+body.sf-day-mode #pdfStudyDrive div[style*="dashed"],
+body.sf-day-mode #pdfDriveList > div,
+body.sf-day-mode .sf-user-footer.profile-card,
+body.sf-day-mode .sf-start-btn {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+/* Complete Day Mode Support for Tracker, Quiz & Settings */
+body.sf-day-mode #pomodoro h2,
+body.sf-day-mode #pomodoro h3,
+body.sf-day-mode #pomodoro h4,
+body.sf-day-mode #aiQuiz h2,
+body.sf-day-mode #aiQuiz strong,
+body.sf-day-mode #aiQuiz label,
+body.sf-day-mode #settings h2,
+body.sf-day-mode #settings strong,
+body.sf-day-mode .setting-text strong {
+    color: #0f172a !important;
+}
+body.sf-day-mode .setting-item,
+body.sf-day-mode #pomodoro .study-log-pro-wrapper > div,
+body.sf-day-mode #studyLogHistoryList > div {
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+    color: #0f172a !important;
+}
+body.sf-day-mode #studyLogTopicInput,
+body.sf-day-mode #studyLogSourceSelect,
+body.sf-day-mode #studyLogHoursInput,
+body.sf-day-mode #dailyStudyGoalSelect,
+body.sf-day-mode .setting-control input,
+body.sf-day-mode .setting-control select {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+
+/* =====================================================
+   EXACT LUCIDE SVG ICON ALIGNMENT (SCREENSHOT STYLE)
+   ===================================================== */
+.sf-svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+.sf-brand-icon svg {
+    color: #ffffff;
+}
+.sf-user-footer.profile-card {
+    background: transparent !important;
+    border: none !important;
+    padding: 8px 4px !important;
+}

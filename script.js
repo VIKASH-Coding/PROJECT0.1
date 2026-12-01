@@ -3360,3 +3360,531 @@ Strict Rules:
         renderModernTestHistory(true);
     }
 })();
+
+
+// drive code
+// =====================================================
+// PDF STUDY DRIVE ENGINE (INDEXEDDB + IN-APP VIEWER)
+// =====================================================
+(function () {
+    const DB_NAME = "StudyFlowPDFDrive";
+    const STORE_NAME = "pdfs";
+    let db = null;
+    let activeBlobUrl = null;
+
+    function initPdfDB() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const database = e.target.result;
+                if (!database.objectStoreNames.contains(STORE_NAME)) {
+                    database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+                }
+            };
+            req.onsuccess = (e) => {
+                db = e.target.result;
+                resolve(db);
+            };
+            req.onerror = (e) => reject(e.target.error);
+        });
+    }
+
+    async function getAllPdfs() {
+        if (!db) await initPdfDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, "readonly");
+            const req = tx.objectStore(STORE_NAME).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function savePdfToDB(record) {
+        if (!db) await initPdfDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, "readwrite");
+            const req = tx.objectStore(STORE_NAME).add(record);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function deletePdfFromDB(id) {
+        if (!db) await initPdfDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, "readwrite");
+            const req = tx.objectStore(STORE_NAME).delete(id);
+            req.onsuccess = () => resolve();
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    function formatSize(bytes) {
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    async function renderPdfDrive(searchQuery = "") {
+        const listEl = document.getElementById("pdfDriveList");
+        const countBadge = document.getElementById("pdfStorageCountBadge");
+        if (!listEl) return;
+
+        const allPdfs = (await getAllPdfs()).reverse();
+        if (countBadge) countBadge.textContent = `${allPdfs.length} PDF${allPdfs.length === 1 ? "" : "s"} Saved`;
+
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = q
+            ? allPdfs.filter(p => p.name.toLowerCase().includes(q) || p.subject.toLowerCase().includes(q))
+            : allPdfs;
+
+        if (filtered.length === 0) {
+            listEl.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 24px; color: #64748b; font-size: 0.88rem;">${q ? "No matching PDFs found." : "No PDFs saved yet. Upload your first study note above!"}</div>`;
+            return;
+        }
+
+        listEl.innerHTML = filtered.map(pdf => `
+            <div style="padding: 14px 16px; border-radius: 14px; border: 1px solid #e2e8f0; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);">
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                        <span style="padding: 3px 9px; border-radius: 999px; background: #eef2ff; color: #4f46e5; font-size: 0.72rem; font-weight: 700;">${pdf.subject}</span>
+                        <span style="font-size: 0.72rem; color: #94a3b8;">${formatSize(pdf.size)}</span>
+                    </div>
+                    <div style="font-weight: 700; color: #0f172a; font-size: 0.94rem; margin-top: 8px; word-break: break-word;">📄 ${pdf.name}</div>
+                    <div style="font-size: 0.74rem; color: #64748b; margin-top: 4px;">📅 ${pdf.date}</div>
+                </div>
+                <div style="display: flex; gap: 6px;">
+                    <button type="button" class="viewDrivePdfBtn" data-id="${pdf.id}" style="flex: 1; padding: 7px 10px; border-radius: 8px; border: none; background: #4f46e5; color: #fff; font-weight: 600; font-size: 0.78rem; cursor: pointer;">👁️ View PDF</button>
+                    <button type="button" class="downloadDrivePdfBtn" data-id="${pdf.id}" title="Download" style="padding: 7px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-weight: 600; font-size: 0.78rem; cursor: pointer;">⬇️</button>
+                    <button type="button" class="deleteDrivePdfBtn" data-id="${pdf.id}" title="Delete" style="padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.3); background: #fef2f2; color: #dc2626; font-weight: 600; font-size: 0.78rem; cursor: pointer;">🗑️</button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    // Upload Button Handler
+    document.addEventListener("click", async (e) => {
+        if (e.target.closest("#uploadPdfDriveBtn")) {
+            const nameInput = document.getElementById("pdfCustomName");
+            const subjectInput = document.getElementById("pdfSubjectTag");
+            const fileInput = document.getElementById("pdfFileInput");
+
+            const file = fileInput?.files?.[0];
+            if (!file) return alert("Please select a PDF file first!");
+            if (file.type !== "application/pdf") return alert("Only PDF files are allowed.");
+
+            const customName = nameInput.value.trim() || file.name.replace(/\.pdf$/i, "");
+            const subject = subjectInput.value.trim().toUpperCase() || "GENERAL";
+
+            await savePdfToDB({
+                name: customName,
+                subject: subject,
+                size: file.size,
+                date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+                blob: file
+            });
+
+            nameInput.value = "";
+            subjectInput.value = "";
+            fileInput.value = "";
+            renderPdfDrive(document.getElementById("pdfDriveSearch")?.value || "");
+            return;
+        }
+
+        // View PDF in Modal
+        const viewBtn = e.target.closest(".viewDrivePdfBtn");
+        if (viewBtn) {
+            const id = Number(viewBtn.getAttribute("data-id"));
+            const pdf = (await getAllPdfs()).find(p => p.id === id);
+            if (!pdf) return;
+
+            if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+            activeBlobUrl = URL.createObjectURL(pdf.blob);
+
+            document.getElementById("pdfModalTitle").textContent = `📄 ${pdf.name} (${pdf.subject})`;
+            document.getElementById("pdfModalFrame").src = activeBlobUrl;
+            document.getElementById("pdfViewerModal").style.display = "flex";
+            return;
+        }
+
+        // Download PDF
+        const dlBtn = e.target.closest(".downloadDrivePdfBtn");
+        if (dlBtn) {
+            const id = Number(dlBtn.getAttribute("data-id"));
+            const pdf = (await getAllPdfs()).find(p => p.id === id);
+            if (!pdf) return;
+
+            const url = URL.createObjectURL(pdf.blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${pdf.name}.pdf`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            return;
+        }
+
+        // Delete PDF
+        const delBtn = e.target.closest(".deleteDrivePdfBtn");
+        if (delBtn) {
+            const id = Number(delBtn.getAttribute("data-id"));
+            if (confirm("Delete this PDF from Study Drive?")) {
+                await deletePdfFromDB(id);
+                renderPdfDrive(document.getElementById("pdfDriveSearch")?.value || "");
+            }
+            return;
+        }
+
+        // Close Modal
+        if (e.target.closest("#closePdfModalBtn")) {
+            document.getElementById("pdfViewerModal").style.display = "none";
+            document.getElementById("pdfModalFrame").src = "";
+            if (activeBlobUrl) {
+                URL.revokeObjectURL(activeBlobUrl);
+                activeBlobUrl = null;
+            }
+        }
+    });
+
+    // Live Search Handler
+    document.addEventListener("input", (e) => {
+        if (e.target.id === "pdfDriveSearch") {
+            renderPdfDrive(e.target.value);
+        }
+    });
+
+    // Init on Load
+    initPdfDB().then(() => renderPdfDrive());
+})();
+
+
+
+//new feature
+
+// =====================================================
+// MODERN UI CONTROLLER (STATS RING + FOCUS QUIZ MODE)
+// =====================================================
+(function () {
+    let selectedChipTopic = "Data Structures";
+
+    // 1. Sync Dashboard Stats from studyflowQuizHistory
+    function syncModernDashboardStats() {
+        const history = JSON.parse(localStorage.getItem("studyflowQuizHistory") || "[]");
+        const count = history.length;
+        const avg = count ? Math.round(history.reduce((s, x) => s + (Number(x.accuracy) || 0), 0) / count) : 0;
+        const best = count ? Math.max(...history.map(x => Number(x.accuracy) || 0)) : 0;
+
+        const ring = document.getElementById("sfAvgRing");
+        const avgEl = document.getElementById("sfAvgScoreText");
+        const takenEl = document.getElementById("sfTestsTakenVal");
+        const bestEl = document.getElementById("sfBestScoreVal");
+
+        if (ring) ring.style.setProperty("--pct", avg);
+        if (avgEl) avgEl.textContent = `${avg}%`;
+        if (takenEl) takenEl.textContent = count;
+        if (bestEl) bestEl.textContent = `${best}%`;
+    }
+
+    // 2. Topic Chip & Start Test Button
+    document.addEventListener("click", (e) => {
+        const chip = e.target.closest(".sf-chip");
+        if (chip) {
+            document.querySelectorAll(".sf-chip").forEach(c => c.classList.remove("active"));
+            chip.classList.add("active");
+            selectedChipTopic = chip.getAttribute("data-topic") || "Data Structures";
+            return;
+        }
+
+        if (e.target.closest("#heroStartSmartTestBtn")) {
+            // Switch to SmartTest (aiQuiz) section and pre-fill topic
+            const aiNav = document.querySelector('.nav-item[data-target="aiQuiz"]');
+            if (aiNav) aiNav.click();
+
+            const topicInput = document.getElementById("quizTopicTitleInput");
+            const notesBox = document.getElementById("quizNotesTextarea");
+            if (topicInput) topicInput.value = selectedChipTopic;
+            if (notesBox && !notesBox.value.trim()) {
+                notesBox.value = `Generate exam-level MCQs on ${selectedChipTopic} core concepts, edge cases, and problem solving.`;
+            }
+            return;
+        }
+
+        // Handle PDF Drive sidebar navigation
+        const pdfNav = e.target.closest('.nav-item[data-target="pdfStudyDrive"]');
+        if (pdfNav) {
+            e.preventDefault();
+            document.querySelectorAll("main section, .section").forEach(sec => sec.style.display = "none");
+            const driveSec = document.getElementById("pdfStudyDrive");
+            if (driveSec) driveSec.style.display = "block";
+            document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+            pdfNav.classList.add("active");
+        }
+    });
+
+    // 3. Upgrade Live Quiz Container into Screenshot-2 Single-Question Stepper
+    const quizContainer = document.getElementById("quizQuestionsContainer");
+    if (quizContainer) {
+        const observer = new MutationObserver(() => {
+            const cards = Array.from(quizContainer.children).filter(el => !el.classList.contains("sf-stepper-bar"));
+            if (cards.length <= 1) return;
+
+            let currentIdx = 0;
+            const letters = ["A", "B", "C", "D"];
+
+            // Style each question card & option into Screenshot-2 look
+            cards.forEach((card, qIndex) => {
+                card.style.display = qIndex === 0 ? "block" : "none";
+                card.classList.add("sf-focus-quiz-wrap");
+
+                const radios = card.querySelectorAll('input[type="radio"]');
+                radios.forEach((radio, optIdx) => {
+                    const label = radio.closest("label") || radio.parentElement;
+                    if (label && !label.classList.contains("sf-opt-card")) {
+                        label.classList.add("sf-opt-card");
+                        radio.style.display = "none";
+                        const badge = document.createElement("span");
+                        badge.className = "sf-opt-badge";
+                        badge.textContent = letters[optIdx] || (optIdx + 1);
+                        label.prepend(badge);
+
+                        radio.addEventListener("change", () => {
+                            card.querySelectorAll(".sf-opt-card").forEach(c => c.classList.remove("selected"));
+                            label.classList.add("selected");
+                        });
+                    }
+                });
+            });
+
+            // Add Progress Bar & Skip / Next Controls
+            const stepper = document.createElement("div");
+            stepper.className = "sf-stepper-bar";
+            stepper.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; color:#94a3b8;">
+                    <span id="sfStepCounter">Question 1 of ${cards.length}</span>
+                    <span id="sfStepPct">${Math.round((1 / cards.length) * 100)}%</span>
+                </div>
+                <div class="sf-progress-track"><div class="sf-progress-fill" id="sfStepFill" style="width:${(1 / cards.length) * 100}%"></div></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px;">
+                    <button type="button" id="sfPrevQBtn" style="padding:9px 16px; border-radius:10px; border:1px solid rgba(255,255,255,0.15); background:transparent; color:#94a3b8; cursor:pointer;">← Previous</button>
+                    <div style="display:flex; gap:10px;">
+                        <button type="button" id="sfSkipQBtn" style="padding:9px 16px; border-radius:10px; border:none; background:transparent; color:#94a3b8; cursor:pointer;">Skip question</button>
+                        <button type="button" id="sfNextQBtn" style="padding:10px 20px; border-radius:10px; border:1px solid rgba(255,255,255,0.18); background:#1e253d; color:#fff; font-weight:600; cursor:pointer;">Next →</button>
+                    </div>
+                </div>
+            `;
+            quizContainer.appendChild(stepper);
+
+            function showQuestion(idx) {
+                currentIdx = Math.max(0, Math.min(cards.length - 1, idx));
+                cards.forEach((c, i) => c.style.display = i === currentIdx ? "block" : "none");
+                const pct = Math.round(((currentIdx + 1) / cards.length) * 100);
+                document.getElementById("sfStepCounter").textContent = `Question ${currentIdx + 1} of ${cards.length}`;
+                document.getElementById("sfStepPct").textContent = `${pct}%`;
+                document.getElementById("sfStepFill").style.width = `${pct}%`;
+                document.getElementById("sfNextQBtn").style.display = currentIdx === cards.length - 1 ? "none" : "inline-block";
+            }
+
+            stepper.querySelector("#sfPrevQBtn").onclick = () => showQuestion(currentIdx - 1);
+            stepper.querySelector("#sfSkipQBtn").onclick = () => showQuestion(currentIdx + 1);
+            stepper.querySelector("#sfNextQBtn").onclick = () => showQuestion(currentIdx + 1);
+        });
+
+        observer.observe(quizContainer, { childList: true });
+    }
+
+    syncModernDashboardStats();
+    window.addEventListener("storage", syncModernDashboardStats);
+})();
+
+
+
+
+// fix
+// =====================================================
+// MASTER NAVIGATION, SMARTTEST & DASHBOARD CONTROLLER
+// =====================================================
+(function () {
+    let selectedChipTopic = "Data Structures";
+
+    // 1. Sync Dashboard Stats from studyflowQuizHistory
+    function syncModernDashboardStats() {
+        try {
+            const history = JSON.parse(localStorage.getItem("studyflowQuizHistory") || "[]");
+            const count = history.length;
+            const avg = count ? Math.round(history.reduce((s, x) => s + (Number(x.accuracy) || 0), 0) / count) : 0;
+            const best = count ? Math.max(...history.map(x => Number(x.accuracy) || 0)) : 0;
+
+            const ring = document.getElementById("sfAvgRing");
+            const avgEl = document.getElementById("sfAvgScoreText");
+            const takenEl = document.getElementById("sfTestsTakenVal");
+            const bestEl = document.getElementById("sfBestScoreVal");
+
+            if (ring) ring.style.setProperty("--pct", avg);
+            if (avgEl) avgEl.textContent = `${avg}%`;
+            if (takenEl) takenEl.textContent = count;
+            if (bestEl) bestEl.textContent = `${best}%`;
+        } catch (err) {
+            console.error("Stats sync error:", err);
+        }
+    }
+
+    // 2. Universal Sidebar & Section Switcher
+    function openSection(targetId) {
+        // Highlight active sidebar link
+        document.querySelectorAll(".sf-nav .nav-item").forEach(link => {
+            link.classList.toggle("active", link.getAttribute("data-target") === targetId);
+        });
+
+        const heroCard = document.querySelector(".sf-hero-card");
+        const statsRow = document.querySelector(".sf-stats-row");
+        const dashboardStats = document.getElementById("dashboard");
+        const dashGrid = document.querySelector(".dashboard-grid");
+        const bottomGrids = document.querySelectorAll(".bottom-grid");
+        const aiQuizSec = document.getElementById("aiQuiz");
+        const pdfDriveSec = document.getElementById("pdfStudyDrive");
+        const settingsSec = document.getElementById("settings");
+
+        // Hide special full-page views first
+        if (aiQuizSec) aiQuizSec.style.display = "none";
+        if (pdfDriveSec) pdfDriveSec.style.display = "none";
+        if (settingsSec) settingsSec.style.display = "none";
+
+        if (targetId === "aiQuiz") {
+            if (heroCard) heroCard.style.display = "none";
+            if (statsRow) statsRow.style.display = "none";
+            if (dashboardStats) dashboardStats.style.display = "none";
+            if (dashGrid) dashGrid.style.display = "none";
+            bottomGrids.forEach(g => g.style.display = "none");
+            if (aiQuizSec) aiQuizSec.style.display = "block";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
+
+        if (targetId === "pdfStudyDrive" || targetId === "pdfDrive") {
+            if (heroCard) heroCard.style.display = "none";
+            if (statsRow) statsRow.style.display = "none";
+            if (dashboardStats) dashboardStats.style.display = "none";
+            if (dashGrid) dashGrid.style.display = "none";
+            bottomGrids.forEach(g => g.style.display = "none");
+            if (pdfDriveSec) pdfDriveSec.style.display = "block";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
+
+        if (targetId === "settings") {
+            if (heroCard) heroCard.style.display = "none";
+            if (statsRow) statsRow.style.display = "none";
+            if (dashboardStats) dashboardStats.style.display = "none";
+            if (dashGrid) dashGrid.style.display = "none";
+            bottomGrids.forEach(g => g.style.display = "none");
+            if (settingsSec) settingsSec.style.display = "block";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
+
+        // For Dashboard, Subjects, Tasks, Timetable, Notes, Pomodoro, Progress
+        if (heroCard) heroCard.style.display = "flex";
+        if (statsRow) statsRow.style.display = "grid";
+        if (dashboardStats) dashboardStats.style.display = "grid";
+        if (dashGrid) dashGrid.style.display = "grid";
+        bottomGrids.forEach(g => g.style.display = "grid");
+
+        if (targetId && targetId !== "dashboard") {
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) {
+                setTimeout(() => targetEl.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+            }
+        } else {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+    }
+
+    // 3. Global Click Delegation (Works on every button!)
+    document.addEventListener("click", (e) => {
+        // Sidebar Navigation Links
+        const navLink = e.target.closest(".sf-nav .nav-item");
+        if (navLink) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const target = navLink.getAttribute("data-target");
+            openSection(target);
+            return;
+        }
+
+        // Back to Home button inside Settings
+        if (e.target.closest("#backToHomeBtn")) {
+            e.preventDefault();
+            openSection("dashboard");
+            return;
+        }
+
+        // Topic Chips on Hero Card
+        const chip = e.target.closest(".sf-chip");
+        if (chip) {
+            document.querySelectorAll(".sf-chip").forEach(c => c.classList.remove("active"));
+            chip.classList.add("active");
+            selectedChipTopic = chip.getAttribute("data-topic") || "Data Structures";
+            return;
+        }
+
+        // "Start test" Button on Hero Card
+        if (e.target.closest("#heroStartSmartTestBtn")) {
+            e.preventDefault();
+            openSection("aiQuiz");
+            const topicInput = document.getElementById("quizTopicTitleInput");
+            const notesBox = document.getElementById("quizNotesTextarea");
+            if (topicInput) topicInput.value = selectedChipTopic;
+            if (notesBox && !notesBox.value.trim()) {
+                notesBox.value = `Generate exam-level MCQs on ${selectedChipTopic} core concepts, edge cases, and problem solving.`;
+            }
+            return;
+        }
+    }, true); // Capture phase ensures it never gets blocked!
+
+    // 4. Initial Load State (Show Dashboard, Hide PDF Drive & Quiz)
+    window.addEventListener("DOMContentLoaded", () => {
+        syncModernDashboardStats();
+        openSection("dashboard");
+    });
+
+    syncModernDashboardStats();
+})();
+
+// dark mode toggle
+// =====================================================
+// DAY / NIGHT MODE TOGGLE SYNC (WORKS EVERYWHERE)
+// =====================================================
+(function () {
+    function applyThemeMode(isDay) {
+        document.body.classList.toggle("sf-day-mode", isDay);
+        document.body.classList.toggle("light-mode", isDay);
+        document.body.classList.toggle("dark", !isDay);
+
+        const themeBtn = document.getElementById("themeBtn");
+        if (themeBtn) themeBtn.textContent = isDay ? "🌙" : "☀️";
+
+        const settingsToggle = document.getElementById("settingsThemeCheckbox");
+        if (settingsToggle) settingsToggle.checked = !isDay;
+
+        localStorage.setItem("studyflowThemeMode", isDay ? "day" : "dark");
+    }
+
+    // Load saved theme (default: dark)
+    const saved = localStorage.getItem("studyflowThemeMode");
+    applyThemeMode(saved === "day");
+
+    // Topbar Moon/Sun button click
+    document.addEventListener("click", (e) => {
+        if (e.target.closest("#themeBtn")) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const currentlyDay = document.body.classList.contains("sf-day-mode");
+            applyThemeMode(!currentlyDay);
+        }
+    }, true);
+
+    // Settings Dark Mode switch
+    document.addEventListener("change", (e) => {
+        if (e.target.id === "settingsThemeCheckbox") {
+            applyThemeMode(!e.target.checked);
+        }
+    }, true);
+})();
