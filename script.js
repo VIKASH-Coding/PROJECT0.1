@@ -2365,26 +2365,26 @@ if (logoutBtn) {
 
             let questions = [];
             try {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 5000);
-
-                const res = await fetch(BACKEND_URL, {
+                const fetchPromise = fetch(BACKEND_URL, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    signal: controller.signal,
                     body: JSON.stringify({
                         promptText: `Create ${count} ${difficulty} MCQs on ${topic}: ${notes}. Return ONLY JSON array with keys: question, explanation, options (4 strings), answer.`,
                         imgB64: uploadedImgBase64,
                         imgMime: uploadedImgMime
                     })
+                }).then(async (res) => {
+                    if (!res.ok) throw new Error("Server status " + res.status);
+                    return await res.json();
                 });
-                clearTimeout(timer);
 
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data.questions) && data.questions.length > 0) {
-                        questions = data.questions;
-                    }
+                const timeoutPromise = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error("4s timeout")), 4000)
+                );
+
+                const data = await Promise.race([fetchPromise, timeoutPromise]);
+                if (data && Array.isArray(data.questions) && data.questions.length > 0) {
+                    questions = data.questions;
                 }
             } catch (err) {
                 console.warn("Using instant practice questions:", err.message);
@@ -2393,7 +2393,6 @@ if (logoutBtn) {
             if (questions.length === 0) {
                 questions = getFallbackQuestions(topic, notes, count);
             }
-
             window.currentGeneratedQuiz = questions;
 
             const titleEl = document.getElementById("activeQuizHeaderTitle");
@@ -3643,147 +3642,123 @@ if (logoutBtn) {
 
 
 
+// direct luncher
 // =====================================================
-// GUARANTEED SMARTTEST QUIZ ENGINE (NEVER HANGS)
+// DIRECT UNBLOCKABLE SMARTTEST LAUNCHER
 // =====================================================
-(function () {
-    const BACKEND_URL = "https://project-0-1-backend.vercel.app/api/generate-quiz";
+window.runSmartTestDirectly = async function (e) {
+    if (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
 
-    const topicQuestionBank = {
+    const btn = document.getElementById("generateAiQuizBtn");
+    const notes = document.getElementById("quizNotesTextarea")?.value.trim() || "";
+    const topic = document.getElementById("quizTopicTitleInput")?.value.trim() || "Practice Test";
+    const count = Number(document.getElementById("quizQuestionCount")?.value || 5);
+    const difficulty = document.getElementById("quizDifficultySelect")?.value || "Medium";
+
+    if (!notes && !topic) {
+        alert("⚠️ Please enter a Topic or paste your study notes first!");
+        return;
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⚡ Preparing Quiz...";
+    }
+
+    const fallbackBanks = {
         "Data Structures": [
-            { question: "Which data structure follows the Last-In, First-Out (LIFO) principle?", explanation: "Stack inserts and removes elements from the same end (Top), following LIFO.", options: ["Stack", "Queue", "Linked List", "Binary Tree"], answer: "Stack" },
-            { question: "What is the worst-case time complexity of QuickSort?", explanation: "When the pivot is always the smallest or largest element, QuickSort takes O(n²) time.", options: ["O(n²)", "O(n log n)", "O(n)", "O(log n)"], answer: "O(n²)" },
+            { question: "Which data structure follows the Last-In, First-Out (LIFO) principle?", explanation: "Stack inserts and removes elements from the Top end (LIFO).", options: ["Stack", "Queue", "Linked List", "Binary Tree"], answer: "Stack" },
+            { question: "What is the worst-case time complexity of QuickSort?", explanation: "When pivot is always smallest/largest, QuickSort takes O(n²) time.", options: ["O(n²)", "O(n log n)", "O(n)", "O(log n)"], answer: "O(n²)" },
             { question: "Which data structure is used for Breadth-First Search (BFS) of a graph?", explanation: "BFS explores neighbors level-by-level using a FIFO Queue.", options: ["Queue", "Stack", "Priority Queue", "Hash Table"], answer: "Queue" },
-            { question: "What is the time complexity to search an element in a balanced Binary Search Tree (BST)?", explanation: "Each comparison halves the search space, giving O(log n) height.", options: ["O(log n)", "O(n)", "O(1)", "O(n log n)"], answer: "O(log n)" },
-            { question: "Which traversal of a Binary Search Tree gives elements in sorted ascending order?", explanation: "Inorder traversal visits Left → Root → Right, producing sorted keys in a BST.", options: ["Inorder", "Preorder", "Postorder", "Level-order"], answer: "Inorder" }
+            { question: "What is the time complexity to search in a balanced Binary Search Tree (BST)?", explanation: "Each comparison halves the search space, giving O(log n) height.", options: ["O(log n)", "O(n)", "O(1)", "O(n log n)"], answer: "O(log n)" },
+            { question: "Which traversal of a BST gives keys in sorted ascending order?", explanation: "Inorder traversal visits Left → Root → Right.", options: ["Inorder", "Preorder", "Postorder", "Level-order"], answer: "Inorder" }
         ],
         "DBMS": [
             { question: "Which normal form eliminates transitive functional dependencies?", explanation: "3NF requires 2NF and removes transitive dependencies on the primary key.", options: ["3NF", "1NF", "2NF", "BCNF"], answer: "3NF" },
-            { question: "Which SQL command is used to remove all rows from a table without logging individual row deletions?", explanation: "TRUNCATE removes all rows quickly and resets identity counters.", options: ["TRUNCATE", "DELETE", "DROP", "REMOVE"], answer: "TRUNCATE" },
+            { question: "Which SQL command removes all rows quickly without logging individual row deletions?", explanation: "TRUNCATE deallocates data pages and resets identity counters.", options: ["TRUNCATE", "DELETE", "DROP", "REMOVE"], answer: "TRUNCATE" },
             { question: "What does the 'I' in ACID properties stand for?", explanation: "ACID stands for Atomicity, Consistency, Isolation, Durability.", options: ["Isolation", "Integrity", "Indexing", "Inheritance"], answer: "Isolation" },
-            { question: "Which key uniquely identifies each record in a relational database table?", explanation: "A Primary Key uniquely identifies every tuple and cannot be NULL.", options: ["Primary Key", "Foreign Key", "Candidate Key", "Super Key"], answer: "Primary Key" },
-            { question: "Which relational algebra operation selects specific columns from a relation?", explanation: "Projection (π) extracts specified attributes/columns from a relation.", options: ["Projection (π)", "Selection (σ)", "Union (∪)", "Join (⋈)"], answer: "Projection (π)" }
+            { question: "Which key uniquely identifies each record in a relational table?", explanation: "A Primary Key uniquely identifies every tuple and cannot be NULL.", options: ["Primary Key", "Foreign Key", "Candidate Key", "Super Key"], answer: "Primary Key" },
+            { question: "Which relational algebra operation selects specific columns?", explanation: "Projection (π) extracts specified columns from a relation.", options: ["Projection (π)", "Selection (σ)", "Union (∪)", "Join (⋈)"], answer: "Projection (π)" }
         ],
         "Operating Systems": [
-            { question: "Which CPU scheduling algorithm can cause the Convoy Effect?", explanation: "In FCFS, short processes wait behind one long CPU-bound process.", options: ["FCFS", "Round Robin", "SJF", "Multilevel Queue"], answer: "FCFS" },
-            { question: "Which condition is NOT one of the four necessary conditions for Deadlock?", explanation: "Coffman conditions are Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait.", options: ["Preemption", "Mutual Exclusion", "Hold and Wait", "Circular Wait"], answer: "Preemption" },
-            { question: "What is Thrashing in an Operating System?", explanation: "Thrashing occurs when the system spends more time swapping pages than executing processes.", options: ["Excessive paging activity", "CPU overheating", "Disk fragmentation", "Deadlock recovery"], answer: "Excessive paging activity" },
-            { question: "Which page replacement algorithm suffers from Belady's Anomaly?", explanation: "In FIFO, increasing page frames can unexpectedly increase page faults.", options: ["FIFO", "LRU", "Optimal", "LFU"], answer: "FIFO" },
+            { question: "Which CPU scheduling algorithm can suffer from the Convoy Effect?", explanation: "In FCFS, short processes wait behind one long CPU-bound process.", options: ["FCFS", "Round Robin", "SJF", "Multilevel Queue"], answer: "FCFS" },
+            { question: "Which is NOT one of the four necessary conditions for Deadlock?", explanation: "Coffman conditions are Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait.", options: ["Preemption", "Mutual Exclusion", "Hold and Wait", "Circular Wait"], answer: "Preemption" },
+            { question: "What is Thrashing in an Operating System?", explanation: "Thrashing happens when the OS spends more time paging than executing instructions.", options: ["Excessive paging activity", "CPU overheating", "Disk fragmentation", "Deadlock recovery"], answer: "Excessive paging activity" },
+            { question: "Which page replacement algorithm suffers from Belady's Anomaly?", explanation: "In FIFO, adding more frames can increase page faults.", options: ["FIFO", "LRU", "Optimal", "LFU"], answer: "FIFO" },
             { question: "What is a Semaphore primarily used for?", explanation: "Semaphores synchronize concurrent processes and prevent race conditions.", options: ["Process synchronization", "Memory allocation", "Disk scheduling", "Deadlock detection"], answer: "Process synchronization" }
         ],
         "Aptitude": [
             { question: "A shopkeeper marks an article 40% above cost price and allows a 20% discount. What is his net profit percentage?", explanation: "Let CP = 100. MP = 140. SP = 140 × 0.80 = 112. Profit = 12%.", options: ["12%", "20%", "15%", "10%"], answer: "12%" },
-            { question: "If A can finish a job in 12 days and B in 18 days, in how many days will they finish it together?", explanation: "Combined 1-day work = 1/12 + 1/18 = 5/36. Total time = 36/5 = 7.2 days.", options: ["7.2 days", "6.5 days", "8 days", "7.5 days"], answer: "7.2 days" },
-            { question: "A train 150 m long passes a pole in 15 seconds. What is its speed in km/h?", explanation: "Speed = 150/15 = 10 m/s. In km/h = 10 × 18/5 = 36 km/h.", options: ["36 km/h", "40 km/h", "30 km/h", "45 km/h"], answer: "36 km/h" },
+            { question: "If A can finish a work in 12 days and B in 18 days, in how many days will they finish it together?", explanation: "Combined 1-day work = 1/12 + 1/18 = 5/36. Total time = 36/5 = 7.2 days.", options: ["7.2 days", "6.5 days", "8 days", "7.5 days"], answer: "7.2 days" },
+            { question: "A train 150 m long passes a pole in 15 seconds. What is its speed in km/h?", explanation: "Speed = 150/15 = 10 m/s = 10 × 18/5 = 36 km/h.", options: ["36 km/h", "40 km/h", "30 km/h", "45 km/h"], answer: "36 km/h" },
             { question: "The ratio of two numbers is 3:4 and their HCF is 5. What is their LCM?", explanation: "Numbers are 15 and 20. LCM = (15 × 20) / 5 = 60.", options: ["60", "45", "80", "120"], answer: "60" },
             { question: "What is 25% of 40% of 800?", explanation: "0.25 × 0.40 × 800 = 0.10 × 800 = 80.", options: ["80", "100", "60", "120"], answer: "80" }
         ]
     };
 
-    function getSmartQuestions(topic, notes, count) {
-        const lower = (topic + " " + notes).toLowerCase();
-        let pool = topicQuestionBank["Aptitude"];
-        if (lower.includes("dbms") || lower.includes("sql") || lower.includes("normal")) pool = topicQuestionBank["DBMS"];
-        else if (lower.includes("operating") || lower.includes("os") || lower.includes("deadlock") || lower.includes("cpu")) pool = topicQuestionBank["Operating Systems"];
-        else if (lower.includes("data") || lower.includes("stack") || lower.includes("tree") || lower.includes("dsa")) pool = topicQuestionBank["Data Structures"];
-
-        return pool.slice(0, count).map(q => ({
-            ...q,
-            options: [...q.options].sort(() => Math.random() - 0.5)
-        }));
-    }
-
-    document.addEventListener("click", async function (e) {
-        const btn = e.target.closest("#generateAiQuizBtn");
-        if (!btn) return;
-
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        const notes = document.getElementById("quizNotesTextarea")?.value.trim() || "";
-        const topic = document.getElementById("quizTopicTitleInput")?.value.trim() || "Practice Test";
-        const count = Number(document.getElementById("quizQuestionCount")?.value || 5);
-        const difficulty = document.getElementById("quizDifficultySelect")?.value || "Medium";
-
-        if (!notes && !topic) {
-            alert("⚠️ Please enter a Topic or paste your study notes first!");
-            return;
-        }
-
-        const origHtml = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = "⚡ Generating MCQs...";
-
-        let questions = [];
-        try {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 10000); // 10s max wait
-
-            const res = await fetch(BACKEND_URL, {
+    let questions = [];
+    try {
+        const res = await Promise.race([
+            fetch("https://project-0-1-backend.vercel.app/api/generate-quiz", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                signal: controller.signal,
                 body: JSON.stringify({
-                    promptText: `Generate ${count} ${difficulty} MCQs on ${topic}: ${notes}. Return JSON array with question, explanation, options (4), answer.`,
-                    imgB64: typeof uploadedImageBase64 !== "undefined" ? uploadedImageBase64 : null,
-                    imgMime: "image/jpeg"
+                    promptText: `Create ${count} ${difficulty} MCQs on ${topic}: ${notes}. Return ONLY JSON array with keys: question, explanation, options (4 strings), answer.`
                 })
-            });
-            clearTimeout(timer);
-
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data.questions) && data.questions.length > 0) {
-                    questions = data.questions;
-                }
-            }
-        } catch (err) {
-            console.warn("Using instant offline quiz engine:", err.message);
+            }).then(r => r.ok ? r.json() : null),
+            new Promise(resolve => setTimeout(() => resolve(null), 3500))
+        ]);
+        if (res && Array.isArray(res.questions) && res.questions.length > 0) {
+            questions = res.questions;
         }
+    } catch (err) {
+        console.warn("Using local quiz bank:", err);
+    }
 
-        if (questions.length === 0) {
-            questions = getSmartQuestions(topic, notes, count);
-        }
+    if (questions.length === 0) {
+        const lower = (topic + " " + notes).toLowerCase();
+        let pool = fallbackBanks["Aptitude"];
+        if (lower.includes("dbms") || lower.includes("sql")) pool = fallbackBanks["DBMS"];
+        else if (lower.includes("operating") || lower.includes("os")) pool = fallbackBanks["Operating Systems"];
+        else if (lower.includes("data") || lower.includes("dsa") || lower.includes("stack")) pool = fallbackBanks["Data Structures"];
+        questions = pool.slice(0, count).map(q => ({ ...q, options: [...q.options].sort(() => Math.random() - 0.5) }));
+    }
 
-        // Update global quiz state & render test screen immediately
-        if (typeof currentGeneratedQuiz !== "undefined") {
-            currentGeneratedQuiz = questions;
-        } else {
-            window.currentGeneratedQuiz = questions;
-        }
+    window.currentGeneratedQuiz = questions;
 
-        const titleEl = document.getElementById("activeQuizHeaderTitle");
-        const metaEl = document.getElementById("activeQuizMeta");
-        if (titleEl) titleEl.textContent = `📝 ${topic}`;
-        if (metaEl) metaEl.textContent = `${questions.length} Questions • ${difficulty} Difficulty`;
+    const titleEl = document.getElementById("activeQuizHeaderTitle");
+    const metaEl = document.getElementById("activeQuizMeta");
+    if (titleEl) titleEl.textContent = `📝 ${topic}`;
+    if (metaEl) metaEl.textContent = `${questions.length} Questions • ${difficulty} Difficulty`;
 
-        const container = document.getElementById("quizQuestionsContainer");
-        if (container) {
-            container.innerHTML = questions.map((q, qIdx) => `
-                <div style="padding: 18px; border-radius: 14px; background: rgba(99, 102, 241, 0.06); border: 1px solid rgba(99, 102, 241, 0.25);">
-                    <div style="font-weight: 600; margin-bottom: 12px; font-size: 0.96rem; line-height: 1.5;">
-                        <span style="color: #6366f1; margin-right: 6px;">Q${qIdx + 1}.</span> ${q.question}
-                    </div>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px;">
-                        ${(q.options || []).map((opt, oIdx) => `
-                            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; color: #f1f5f9; font-size: 0.88rem;">
-                                <input type="radio" name="quiz_q_${qIdx}" value="${String(opt).replace(/"/g, "&quot;")}" style="accent-color: #6366f1;">
-                                <span><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${opt}</span>
-                            </label>
-                        `).join("")}
-                    </div>
+    const container = document.getElementById("quizQuestionsContainer");
+    if (container) {
+        container.innerHTML = questions.map((q, qIdx) => `
+            <div style="padding: 18px; border-radius: 14px; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px; display: block !important;">
+                <div style="font-weight: 600; margin-bottom: 12px; font-size: 0.96rem; line-height: 1.5; color: #f8fafc;">
+                    <span style="color: #818cf8; margin-right: 6px;">Q${qIdx + 1}.</span> ${q.question}
                 </div>
-            `).join("");
-        }
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px;">
+                    ${(q.options || []).map((opt, oIdx) => `
+                        <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.14); cursor: pointer; color: #f1f5f9; font-size: 0.88rem;">
+                            <input type="radio" name="quiz_q_${qIdx}" value="${String(opt).replace(/"/g, "&quot;")}" style="accent-color: #6366f1;">
+                            <span><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${opt}</span>
+                        </label>
+                    `).join("")}
+                </div>
+            </div>
+        `).join("");
+    }
 
-        const setupBox = document.getElementById("quizSetupBox");
-        const testArea = document.getElementById("quizTestArea");
-        const resultArea = document.getElementById("quizResultArea");
-        if (setupBox) setupBox.style.display = "none";
-        if (resultArea) resultArea.style.display = "none";
-        if (testArea) testArea.style.display = "flex";
+    document.getElementById("quizSetupBox").style.display = "none";
+    document.getElementById("quizResultArea").style.display = "none";
+    document.getElementById("quizTestArea").style.display = "flex";
 
+    if (btn) {
         btn.disabled = false;
-        btn.innerHTML = origHtml;
-    }, true);
-})();
+        btn.textContent = "🚀 Generate MCQ Test";
+    }
+};
